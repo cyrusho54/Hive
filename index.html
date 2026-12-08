@@ -1,0 +1,2373 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>昆蟲棋（Hive）基礎版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* =========================================================
+       全域字型與深木／石板桌遊視覺質感
+       ========================================================= */
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(68, 52, 39, 0.45) 0%, rgba(15, 23, 42, 0.94) 68%, #090d16 100%),
+        #0f172a;
+      color: #f8fafc;
+      margin: 0;
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+    }
+
+    /* 無限畫布點陣背景與拖曳游標 */
+    #board-container {
+      background-image:
+        radial-gradient(rgba(217, 179, 130, 0.11) 1px, transparent 1px),
+        radial-gradient(circle at 50% 50%, rgba(120, 88, 58, 0.12), transparent 72%);
+      background-size: 28px 28px, 100% 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #board-container:active {
+      cursor: grabbing;
+    }
+
+    /* 六角棋子互動回饋 */
+    .hex-tile {
+      transition: filter 0.12s ease;
+    }
+    .hex-clickable {
+      cursor: pointer;
+    }
+    .hex-clickable:hover .hex-poly {
+      filter: brightness(1.08);
+    }
+
+    /* 合法目標格呼吸高亮動畫 */
+    @keyframes pulseTarget {
+      0%, 100% { fill-opacity: 0.22; stroke-opacity: 0.85; }
+      50% { fill-opacity: 0.42; stroke-opacity: 1; }
+    }
+    .target-hex {
+      cursor: pointer;
+      animation: pulseTarget 1.45s ease-in-out infinite;
+    }
+    .target-hex:hover {
+      fill-opacity: 0.58 !important;
+      stroke-width: 3.5;
+    }
+
+    /* 自訂捲軸 */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(180, 150, 110, 0.35);
+      border-radius: 999px;
+    }
+
+    /* 浮動提示動畫 */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-dvh w-screen overflow-hidden">
+
+  <!-- =========================================================
+       頂部狀態與功能操作列
+       ========================================================= -->
+  <header class="z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5 sm:py-2.5 bg-slate-900/92 border-b border-amber-900/40 backdrop-blur-md shadow-lg">
+    <!-- 左側：標題、模式與回合資訊 -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 font-black text-lg shadow-inner">
+        ⬡
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-wide text-stone-100">昆蟲棋 Hive</h1>
+          <span id="mode-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 border border-amber-500/40 text-amber-300 font-medium">
+            PvE · 中等
+          </span>
+        </div>
+        <div class="text-[11px] text-slate-400 flex items-center gap-2">
+          <span id="turn-counter">第 1 手</span>
+          <span>•</span>
+          <span id="turn-indicator" class="font-bold text-amber-200">輪到白方</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中央：雙方蜂后被包圍格數 -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div id="w-queen-box" class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-stone-100/10 border border-stone-300/30 text-xs transition">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#faf6ed] border border-stone-500 inline-block"></span>
+        <span class="text-stone-200 font-medium">白后</span>
+        <span id="w-surround" class="font-black text-amber-300">0/6</span>
+      </div>
+      <div id="b-queen-box" class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800/85 border border-slate-600/60 text-xs transition">
+        <span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-amber-400 inline-block"></span>
+        <span class="text-slate-200 font-medium">黑后</span>
+        <span id="b-surround" class="font-black text-amber-300">0/6</span>
+      </div>
+    </div>
+
+    <!-- 右側：操作按鈕（即使 AI 思考中也可即時悔棋／重開／切換模式） -->
+    <div class="flex items-center gap-1.5">
+      <button id="btn-undo" title="悔棋" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-600/70 text-xs font-medium text-slate-200 transition disabled:opacity-40 disabled:pointer-events-none">
+        ↩ 悔棋
+      </button>
+      <button id="btn-restart" title="重新開始" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-600/70 text-xs font-medium text-slate-200 transition">
+        ⟳ 重開
+      </button>
+      <button id="btn-menu" title="主選單與模式設定" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-xs font-bold text-slate-950 transition shadow">
+        ⚙ 選單
+      </button>
+      <button id="btn-rules" title="規則說明" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 border border-slate-600/70 text-xs font-medium text-slate-200 transition">
+        ？ 規則
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       主遊戲區（響應式：桌面左右手牌、手機上下分區）
+       ========================================================= -->
+  <main class="relative flex-1 flex flex-col md:flex-row overflow-hidden">
+
+    <!-- 白方手牌面板 -->
+    <aside id="white-panel" class="order-2 md:order-1 z-10 w-full md:w-52 lg:w-56 bg-slate-900/88 border-t md:border-t-0 md:border-r border-slate-700/70 px-2.5 py-1.5 md:p-3 flex flex-col gap-1.5 md:gap-2 backdrop-blur-sm shrink-0">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-[#faf6ed] border border-stone-500"></span>
+          <span class="text-xs sm:text-sm font-bold text-stone-100">白方手牌</span>
+          <span id="w-role-tag" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">玩家</span>
+        </div>
+        <span id="w-queen-warn" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 font-bold animate-pulse">必下蜂后</span>
+      </div>
+      <div id="white-hand" class="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-y-auto custom-scroll pb-0.5 md:pb-0"></div>
+    </aside>
+
+    <!-- 中央無限六角畫布 -->
+    <section id="board-container" class="order-1 md:order-2 relative flex-1 overflow-hidden min-h-[260px]">
+      <svg id="hex-svg" class="w-full h-full block">
+        <defs>
+          <filter id="piece-shadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000000" flood-opacity="0.48" />
+          </filter>
+          <filter id="glow-target" x="-25%" y="-25%" width="150%" height="150%">
+            <feGaussianBlur stdDeviation="2.5" result="blur" />
+            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+          </filter>
+        </defs>
+        <g id="viewport">
+          <g id="layer-lastmove"></g>
+          <g id="layer-pieces"></g>
+          <g id="layer-targets"></g>
+        </g>
+      </svg>
+
+      <!-- AI 背景思考中動態指示（不阻塞拖曳與按鈕） -->
+      <div id="ai-thinking" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/95 border border-amber-400/55 text-amber-300 text-xs sm:text-sm font-bold shadow-xl backdrop-blur-md">
+        <svg class="animate-spin h-4 w-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        <span id="ai-thinking-text">電腦背景思考中...</span>
+      </div>
+
+      <!-- 強制跳過（Pass）通知條 -->
+      <div id="pass-banner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-amber-500/20 border border-amber-400 text-amber-100 text-xs sm:text-sm font-medium backdrop-blur-md shadow-xl">
+        <span id="pass-text">目前無任何合法步數，必須跳過此回合。</span>
+        <button id="btn-pass" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition shrink-0">
+          確認跳過
+        </button>
+      </div>
+
+      <!-- 甲蟲疊壓檢視面板（由上至下清單） -->
+      <div id="stack-inspector" class="hidden absolute top-3 right-3 z-20 w-48 p-2.5 rounded-xl bg-slate-900/95 border border-amber-400/45 shadow-2xl backdrop-blur-md">
+        <div class="text-[11px] font-bold text-amber-300 mb-1.5 flex items-center justify-between">
+          <span>疊壓堆疊（由上至下）</span>
+          <span id="stack-coord" class="text-[10px] text-slate-400 font-mono"></span>
+        </div>
+        <div id="stack-list" class="flex flex-col gap-1 text-xs"></div>
+      </div>
+
+      <!-- 右下角鏡頭縮放與置中控制 -->
+      <div class="absolute bottom-3 right-3 z-20 flex flex-col gap-1.5">
+        <button id="btn-zoom-in" title="放大" class="w-9 h-9 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600/70 text-slate-200 font-bold text-lg flex items-center justify-center shadow-lg active:scale-95">+</button>
+        <button id="btn-zoom-out" title="縮小" class="w-9 h-9 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600/70 text-slate-200 font-bold text-lg flex items-center justify-center shadow-lg active:scale-95">−</button>
+        <button id="btn-center" title="置中鏡頭" class="w-9 h-9 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600/70 text-amber-300 text-sm flex items-center justify-center shadow-lg active:scale-95">⌖</button>
+      </div>
+
+      <!-- 浮動 Toast 訊息 -->
+      <div id="toast-box" class="hidden absolute bottom-4 left-1/2 z-30 px-4 py-2 rounded-xl bg-slate-900/95 border border-amber-400/45 text-slate-100 text-xs sm:text-sm font-medium shadow-2xl pointer-events-none whitespace-nowrap"></div>
+    </section>
+
+    <!-- 黑方手牌面板 -->
+    <aside id="black-panel" class="order-3 z-10 w-full md:w-52 lg:w-56 bg-slate-900/88 border-t md:border-t-0 md:border-l border-slate-700/70 px-2.5 py-1.5 md:p-3 flex flex-col gap-1.5 md:gap-2 backdrop-blur-sm shrink-0">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-slate-950 border border-amber-400"></span>
+          <span class="text-xs sm:text-sm font-bold text-slate-100">黑方手牌</span>
+          <span id="b-role-tag" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">電腦</span>
+        </div>
+        <span id="b-queen-warn" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/50 text-rose-300 font-bold animate-pulse">必下蜂后</span>
+      </div>
+      <div id="black-hand" class="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-y-auto custom-scroll pb-0.5 md:pb-0"></div>
+    </aside>
+
+  </main>
+
+  <!-- =========================================================
+       主選單 / 模式設定彈窗
+       ========================================================= -->
+  <div id="menu-modal" class="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden">
+      <div class="px-6 py-5 bg-gradient-to-r from-amber-500/20 via-slate-800/70 to-slate-900 border-b border-slate-700/80">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-black tracking-wide text-amber-300">昆蟲棋 Hive 基礎版</h2>
+            <p class="text-xs text-slate-400 mt-0.5">無邊界六角策略對決 · 背景多執行緒高效能引擎</p>
+          </div>
+          <button id="btn-close-menu" class="hidden text-slate-400 hover:text-slate-100 text-xl px-2">✕</button>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- 遊戲模式 -->
+        <div>
+          <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">選擇遊戲模式</label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="opt-pve" class="px-4 py-3 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-amber-200 font-bold text-sm transition text-center">
+              🤖 玩家 vs 電腦
+            </button>
+            <button id="opt-pvp" class="px-4 py-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 text-slate-300 font-bold text-sm hover:border-slate-500 transition text-center">
+              👥 玩家 vs 玩家
+            </button>
+          </div>
+        </div>
+
+        <!-- PvE 專屬設定 -->
+        <div id="pve-settings" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">電腦 AI 難度</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-diff="easy" class="diff-opt py-2.5 px-2 rounded-xl border border-slate-700 bg-slate-800/60 text-slate-300 text-xs font-bold transition">
+                簡單<div class="text-[10px] font-normal text-slate-400 mt-0.5">入門快速</div>
+              </button>
+              <button data-diff="medium" class="diff-opt py-2.5 px-2 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-amber-200 text-xs font-bold transition">
+                中等<div class="text-[10px] font-normal text-amber-200/75 mt-0.5">啟發戰術</div>
+              </button>
+              <button data-diff="hard" class="diff-opt py-2.5 px-2 rounded-xl border border-slate-700 bg-slate-800/60 text-slate-300 text-xs font-bold transition">
+                困難<div class="text-[10px] font-normal text-slate-400 mt-0.5">迭代剪枝</div>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">玩家執棋顏色</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button data-side="W" class="side-opt py-2.5 px-3 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-amber-200 text-xs font-bold flex items-center justify-center gap-2 transition">
+                <span class="w-3 h-3 rounded-full bg-[#faf6ed] border border-stone-500"></span>
+                執白（先手）
+              </button>
+              <button data-side="B" class="side-opt py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-800/60 text-slate-300 text-xs font-bold flex items-center justify-center gap-2 transition">
+                <span class="w-3 h-3 rounded-full bg-slate-950 border border-amber-400"></span>
+                執黑（後手）
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 競賽規則開關 -->
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/70 border border-slate-700/80">
+          <div>
+            <div class="text-xs font-bold text-slate-200">競賽規則（第 1 手禁止下蜂后）</div>
+            <div class="text-[11px] text-slate-400">減少開局過早和局，建議保持開啟</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input id="chk-tournament" type="checkbox" checked class="sr-only peer" />
+            <div class="w-10 h-5 bg-slate-700 rounded-full peer peer-checked:bg-amber-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+          </label>
+        </div>
+
+        <button id="btn-start-game" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-sm tracking-wide shadow-lg active:scale-[0.98] transition">
+          開始對局
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       勝負 / 和局彈窗
+       ========================================================= -->
+  <div id="gameover-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-amber-400/50 shadow-2xl p-6 text-center space-y-4">
+      <div id="go-icon" class="text-5xl">🏆</div>
+      <h2 id="go-title" class="text-2xl font-black text-amber-300">白方獲勝！</h2>
+      <p id="go-desc" class="text-sm text-slate-300">黑方蜂后周圍 6 格已被完全包圍。</p>
+      <div class="flex gap-2.5 pt-2">
+        <button id="btn-go-review" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold transition">
+          檢視棋盤
+        </button>
+        <button id="btn-go-restart" class="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition">
+          再來一局
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       完整規則說明彈窗
+       ========================================================= -->
+  <div id="rules-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg max-h-[85dvh] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-800/80 border-b border-slate-700 flex items-center justify-between">
+        <h3 class="text-base font-bold text-amber-300">昆蟲棋（Hive）基礎版完整規則</h3>
+        <button id="btn-close-rules" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <p><strong class="text-amber-200">勝利與和局：</strong>率先將對手「蜂后」周圍 6 個相鄰格子全部填滿（不論敵我顏色）即獲勝。若雙方蜂后同時被圍滿、完全相同盤面重複 3 次、或雙方連續皆無合法步可走，則判和局。</p>
+        <p><strong class="text-amber-200">放置與蜂后規定：</strong>第 1 手固定置於中心，第 2 手鄰接第 1 手；第 3 手起新棋僅可放於「至少接觸 1 格己方頂層顏色、且完全不接觸敵方顏色」的空格。雙方須於己方<strong>第 4 手（含）以前</strong>放下蜂后；放下蜂后前禁止移動場上棋子。</p>
+        <p><strong class="text-amber-200">一巢規則（One Hive）：</strong>任何棋子離位時，剩餘蟲群必須維持單一連通整體，不可斷裂成兩塊（若為疊壓頂層棋子，離位不會斷裂底層）。</p>
+        <p><strong class="text-amber-200">自由滑動（窄門規則）：</strong>地面滑行棋子從 A 滑至相鄰空格 B 時，兩共鄰格必須恰好有 1 格被佔據（兩側皆滿為窄門阻擋、皆空為脫離蟲群）。甲蟲則依高度判定高牆窄門，蚱蜢跳躍與手牌空投不受窄門限制。</p>
+        <div class="pt-2 space-y-1.5 border-t border-slate-700/70">
+          <div><strong class="text-white">👑 蜂后（×1）：</strong>沿蟲群邊緣地面滑行 1 格。</div>
+          <div><strong class="text-white">🐜 兵蟻（×3）：</strong>沿蟲群外圍自由地面滑行任意步數。</div>
+          <div><strong class="text-white">🪲 甲蟲（×2）：</strong>移動至相鄰 1 格，可爬上棋子頂部壓制並將該格改判為己方顏色。</div>
+          <div><strong class="text-white">🦗 蚱蜢（×3）：</strong>沿六角直線方向跳越至少 1 顆連續棋子，落於首個空格，無視窄門。</div>
+          <div><strong class="text-white">🕷️ 蜘蛛（×2）：</strong>沿蟲群邊緣剛好滑行 3 格，單次路徑不可回頭。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       核心 JavaScript：純規則引擎（可共享於主執行緒與 Inline Web Worker）
+       ========================================================= -->
+  <script>
+    (() => {
+      'use strict';
+
+      /**
+       * 純規則與高效能 AI 搜尋引擎工廠函式。
+       * 注意：本函式刻意保持 100% 獨立（不依賴任何外部閉包變數），
+       * 以便透過 Function.prototype.toString() 直接注入 Inline Web Worker 中執行，
+       * 同時也於主執行緒實例化，確保 UI 驗證與背景 AI 規則 100% 一致。
+       */
+      function createHiveEngine() {
+        // 6 個相鄰軸向方向（順時針排序，i-1 與 i+1 即為共鄰格）
+        const DIRS = [
+          [1, 0],   // 0: 右
+          [1, -1],  // 1: 右上
+          [0, -1],  // 2: 左上
+          [-1, 0],  // 3: 左
+          [-1, 1],  // 4: 左下
+          [0, 1]    // 5: 右下
+        ];
+
+        const PIECE_TYPES = ['Q', 'A', 'B', 'G', 'S'];
+        const PIECE_INFO = {
+          Q: { name: '蜂后', en: 'Queen', count: 1, value: 14 },
+          A: { name: '兵蟻', en: 'Ant', count: 3, value: 20 },
+          B: { name: '甲蟲', en: 'Beetle', count: 2, value: 16 },
+          G: { name: '蚱蜢', en: 'Grasshopper', count: 3, value: 11 },
+          S: { name: '蜘蛛', en: 'Spider', count: 2, value: 7 }
+        };
+
+        const SURROUND_WEIGHT = [0, 14, 48, 130, 320, 820, 100000];
+        const SEARCH_TIMEOUT = { __timeout: true };
+
+        const keyOf = (q, r) => q + ',' + r;
+        const parseKey = (k) => {
+          const idx = k.indexOf(',');
+          return {
+            q: parseInt(k.slice(0, idx), 10),
+            r: parseInt(k.slice(idx + 1), 10)
+          };
+        };
+
+        function topPiece(board, key) {
+          const st = board.get(key);
+          return st && st.length > 0 ? st[st.length - 1] : null;
+        }
+
+        function stackHeight(board, key) {
+          const st = board.get(key);
+          return st ? st.length : 0;
+        }
+
+        /**
+         * Tarjan 割點演算法（Articulation Points）
+         * 單次 O(V+E) 遍歷找出整張棋盤所有移開後會造成蟲群斷裂的節點。
+         * 注意：若該格 Stack 長度 >= 2，移走頂層不會移除節點，因此不受割點限制。
+         */
+        function findArticulationPoints(board) {
+          const ap = new Set();
+          if (board.size <= 2) return ap;
+
+          const disc = new Map();
+          const low = new Map();
+          let timer = 0;
+
+          const startKey = board.keys().next().value;
+
+          function dfs(uKey, parentKey) {
+            const d = timer++;
+            disc.set(uKey, d);
+            low.set(uKey, d);
+            let children = 0;
+
+            const u = parseKey(uKey);
+            for (let i = 0; i < 6; i++) {
+              const vKey = keyOf(u.q + DIRS[i][0], u.r + DIRS[i][1]);
+              if (!board.has(vKey) || vKey === parentKey) continue;
+
+              if (disc.has(vKey)) {
+                const dv = disc.get(vKey);
+                if (dv < low.get(uKey)) low.set(uKey, dv);
+              } else {
+                children++;
+                dfs(vKey, uKey);
+                const lv = low.get(vKey);
+                if (lv < low.get(uKey)) low.set(uKey, lv);
+
+                if (parentKey === null) {
+                  if (children > 1) ap.add(uKey);
+                } else if (lv >= d) {
+                  ap.add(uKey);
+                }
+              }
+            }
+          }
+
+          dfs(startKey, null);
+          return ap;
+        }
+
+        /**
+         * 單格一巢規則判斷（支援傳入預先計算的 Tarjan 割點集合）
+         */
+        function isPieceMobileByOneHive(board, key, artPoints) {
+          const st = board.get(key);
+          if (!st || st.length === 0) return false;
+          if (st.length >= 2) return true;
+          const ap = artPoints || findArticulationPoints(board);
+          return !ap.has(key);
+        }
+
+        /**
+         * 地面自由滑動規則（呼叫前須已暫時移開起點棋子）
+         * 兩共鄰格 C、D 必須恰好有 1 格非空：2 格為窄門阻擋、0 格為脫離蟲群。
+         */
+        function canGroundSlide(board, q, r, dirIdx) {
+          const dq = DIRS[dirIdx][0];
+          const dr = DIRS[dirIdx][1];
+          const nk = keyOf(q + dq, r + dr);
+          if (board.has(nk)) return false;
+
+          const cDir = DIRS[(dirIdx + 5) % 6];
+          const dDir = DIRS[(dirIdx + 1) % 6];
+          const hasC = board.has(keyOf(q + cDir[0], r + cDir[1]));
+          const hasD = board.has(keyOf(q + dDir[0], r + dDir[1]));
+          return hasC !== hasD;
+        }
+
+        /**
+         * 甲蟲高度滑動規則（棋子尚未移離原位）
+         */
+        function canBeetleStep(board, q, r, dirIdx) {
+          const fromKey = keyOf(q, r);
+          const dq = DIRS[dirIdx][0];
+          const dr = DIRS[dirIdx][1];
+          const toKey = keyOf(q + dq, r + dr);
+
+          const hFrom = stackHeight(board, fromKey) - 1;
+          const hTo = stackHeight(board, toKey);
+          const hGate = hFrom > hTo ? hFrom : hTo;
+
+          const cDir = DIRS[(dirIdx + 5) % 6];
+          const dDir = DIRS[(dirIdx + 1) % 6];
+          const hC = stackHeight(board, keyOf(q + cDir[0], r + cDir[1]));
+          const hD = stackHeight(board, keyOf(q + dDir[0], r + dDir[1]));
+
+          if (hC > hGate && hD > hGate) return false;
+          if (hFrom === 0 && hTo === 0 && hC === 0 && hD === 0) return false;
+          return true;
+        }
+
+        /**
+         * 計算某方所有合法生棋格
+         */
+        function getLegalPlacements(board, player) {
+          if (board.size === 0) return [keyOf(0, 0)];
+          if (board.size === 1) {
+            const first = parseKey(board.keys().next().value);
+            const res = [];
+            for (let i = 0; i < 6; i++) {
+              res.push(keyOf(first.q + DIRS[i][0], first.r + DIRS[i][1]));
+            }
+            return res;
+          }
+
+          const candidates = new Set();
+          for (const k of board.keys()) {
+            const p = parseKey(k);
+            for (let i = 0; i < 6; i++) {
+              const nk = keyOf(p.q + DIRS[i][0], p.r + DIRS[i][1]);
+              if (!board.has(nk)) candidates.add(nk);
+            }
+          }
+
+          const valid = [];
+          for (const ck of candidates) {
+            const p = parseKey(ck);
+            let touchesOwn = false;
+            let touchesEnemy = false;
+            for (let i = 0; i < 6; i++) {
+              const tp = topPiece(board, keyOf(p.q + DIRS[i][0], p.r + DIRS[i][1]));
+              if (tp) {
+                if (tp.player === player) touchesOwn = true;
+                else {
+                  touchesEnemy = true;
+                  break;
+                }
+              }
+            }
+            if (touchesOwn && !touchesEnemy) valid.push(ck);
+          }
+          return valid;
+        }
+
+        /**
+         * 計算單一格頂層棋子的所有合法落點（具備防無限迴圈硬上限保護）
+         */
+        function getPieceMoves(board, fromKey, artPoints) {
+          const piece = topPiece(board, fromKey);
+          if (!piece) return [];
+          if (!isPieceMobileByOneHive(board, fromKey, artPoints)) return [];
+
+          const origin = parseKey(fromKey);
+          const q = origin.q;
+          const r = origin.r;
+          const type = piece.type;
+
+          // 蚱蜢：沿 6 方向跳越至少 1 顆連續棋子，硬上限 60 步防止極端異常
+          if (type === 'G') {
+            const res = [];
+            for (let d = 0; d < 6; d++) {
+              const dq = DIRS[d][0];
+              const dr = DIRS[d][1];
+              let step = 1;
+              while (step <= 60 && board.has(keyOf(q + dq * step, r + dr * step))) {
+                step++;
+              }
+              if (step > 1 && step <= 60) {
+                res.push(keyOf(q + dq * step, r + dr * step));
+              }
+            }
+            return res;
+          }
+
+          // 甲蟲：相鄰 6 格（高度滑動規則）
+          if (type === 'B') {
+            const res = [];
+            for (let d = 0; d < 6; d++) {
+              if (canBeetleStep(board, q, r, d)) {
+                res.push(keyOf(q + DIRS[d][0], r + DIRS[d][1]));
+              }
+            }
+            return res;
+          }
+
+          // 地面滑行類（蜂后、兵蟻、蜘蛛）：暫時移起頂層棋子
+          const st = board.get(fromKey);
+          const popped = st.pop();
+          const wasEmpty = st.length === 0;
+          if (wasEmpty) board.delete(fromKey);
+
+          const targets = new Set();
+          try {
+            if (type === 'Q') {
+              for (let d = 0; d < 6; d++) {
+                if (canGroundSlide(board, q, r, d)) {
+                  targets.add(keyOf(q + DIRS[d][0], r + DIRS[d][1]));
+                }
+              }
+            } else if (type === 'A') {
+              // 兵蟻 BFS：入隊前嚴格標記 visited，並設 400 次展開硬上限
+              const visited = new Set([fromKey]);
+              const queue = [{ q, r }];
+              let head = 0;
+              let expansions = 0;
+              while (head < queue.length && expansions < 400) {
+                const curr = queue[head++];
+                expansions++;
+                for (let d = 0; d < 6; d++) {
+                  if (canGroundSlide(board, curr.q, curr.r, d)) {
+                    const nq = curr.q + DIRS[d][0];
+                    const nr = curr.r + DIRS[d][1];
+                    const nk = keyOf(nq, nr);
+                    if (!visited.has(nk)) {
+                      visited.add(nk);
+                      targets.add(nk);
+                      queue.push({ q: nq, r: nr });
+                    }
+                  }
+                }
+              }
+            } else if (type === 'S') {
+              // 蜘蛛 DFS：嚴格剛好 3 步且單次路徑不重複
+              const pathVisited = new Set([fromKey]);
+              function dfsSpider(cq, cr, depth) {
+                if (depth === 3) {
+                  targets.add(keyOf(cq, cr));
+                  return;
+                }
+                for (let d = 0; d < 6; d++) {
+                  if (canGroundSlide(board, cq, cr, d)) {
+                    const nq = cq + DIRS[d][0];
+                    const nr = cr + DIRS[d][1];
+                    const nk = keyOf(nq, nr);
+                    if (!pathVisited.has(nk)) {
+                      pathVisited.add(nk);
+                      dfsSpider(nq, nr, depth + 1);
+                      pathVisited.delete(nk);
+                    }
+                  }
+                }
+              }
+              dfsSpider(q, r, 0);
+            }
+          } finally {
+            st.push(popped);
+            if (wasEmpty) board.set(fromKey, st);
+          }
+
+          return Array.from(targets);
+        }
+
+        /**
+         * 產生某玩家當前回合的所有合法步（同棋種生棋去重 + 單次 Tarjan 割點計算）
+         */
+        function getAllLegalMoves(board, hands, turnsTaken, player, tournamentRule) {
+          const moves = [];
+          const hand = hands[player];
+          const queenPlaced = hand.Q === 0;
+          const mustPlaceQueen = !queenPlaced && turnsTaken[player] >= 3;
+          const forbidQueen = tournamentRule && turnsTaken[player] === 0;
+
+          // 1. 合法生棋步（每種仍有庫存的棋型對每格只產生 1 個候選步）
+          const placeCells = getLegalPlacements(board, player);
+          if (placeCells.length > 0) {
+            for (let i = 0; i < PIECE_TYPES.length; i++) {
+              const type = PIECE_TYPES[i];
+              if (hand[type] <= 0) continue;
+              if (mustPlaceQueen && type !== 'Q') continue;
+              if (forbidQueen && type === 'Q') continue;
+              for (let j = 0; j < placeCells.length; j++) {
+                moves.push({ kind: 'place', player, pieceType: type, toKey: placeCells[j] });
+              }
+            }
+          }
+
+          // 2. 合法移動步（必須已放下蜂后；先算一次 Tarjan 割點全盤共用）
+          if (queenPlaced) {
+            const artPoints = findArticulationPoints(board);
+            // 快照 keys 避免移動模擬中途影響迭代
+            const keys = Array.from(board.keys());
+            for (let i = 0; i < keys.length; i++) {
+              const fromKey = keys[i];
+              const tp = topPiece(board, fromKey);
+              if (tp && tp.player === player) {
+                const dests = getPieceMoves(board, fromKey, artPoints);
+                for (let j = 0; j < dests.length; j++) {
+                  moves.push({
+                    kind: 'move',
+                    player,
+                    pieceType: tp.type,
+                    fromKey,
+                    toKey: dests[j]
+                  });
+                }
+              }
+            }
+          }
+
+          return moves;
+        }
+
+        /**
+         * 取得指定玩家蜂后座標、包圍格數與是否遭甲蟲壓頂
+         */
+        function getQueenInfo(board, player) {
+          for (const [k, st] of board.entries()) {
+            for (let i = 0; i < st.length; i++) {
+              if (st[i].player === player && st[i].type === 'Q') {
+                const pos = parseKey(k);
+                let surround = 0;
+                for (let d = 0; d < 6; d++) {
+                  if (board.has(keyOf(pos.q + DIRS[d][0], pos.r + DIRS[d][1]))) surround++;
+                }
+                return {
+                  key: k,
+                  q: pos.q,
+                  r: pos.r,
+                  surround,
+                  covered: i < st.length - 1
+                };
+              }
+            }
+          }
+          return { key: null, q: 0, r: 0, surround: 0, covered: false };
+        }
+
+        /**
+         * 原地落子與嚴格對稱回溯（AI 搜尋零深拷貝）
+         */
+        function makeMove(board, hands, turnsTaken, move) {
+          if (move.kind === 'place') {
+            hands[move.player][move.pieceType]--;
+            board.set(move.toKey, [{ player: move.player, type: move.pieceType }]);
+          } else if (move.kind === 'move') {
+            const fromSt = board.get(move.fromKey);
+            const piece = fromSt.pop();
+            if (fromSt.length === 0) board.delete(move.fromKey);
+            let toSt = board.get(move.toKey);
+            if (!toSt) {
+              toSt = [];
+              board.set(move.toKey, toSt);
+            }
+            toSt.push(piece);
+          }
+          turnsTaken[move.player]++;
+        }
+
+        function unmakeMove(board, hands, turnsTaken, move) {
+          turnsTaken[move.player]--;
+          if (move.kind === 'place') {
+            board.delete(move.toKey);
+            hands[move.player][move.pieceType]++;
+          } else if (move.kind === 'move') {
+            const toSt = board.get(move.toKey);
+            const piece = toSt.pop();
+            if (toSt.length === 0) board.delete(move.toKey);
+            let fromSt = board.get(move.fromKey);
+            if (!fromSt) {
+              fromSt = [];
+              board.set(move.fromKey, fromSt);
+            }
+            fromSt.push(piece);
+          }
+        }
+
+        /**
+         * 標準化盤面雜湊（平移不變，用於三次重複和局判定）
+         */
+        function computePositionHash(board, turn) {
+          if (board.size === 0) return 'EMPTY|' + turn;
+          let minQ = Infinity;
+          let minR = Infinity;
+          const entries = [];
+          for (const [k, st] of board.entries()) {
+            const pos = parseKey(k);
+            if (pos.q < minQ) minQ = pos.q;
+            if (pos.r < minR) minR = pos.r;
+            let code = '';
+            for (let i = 0; i < st.length; i++) code += st[i].player + st[i].type;
+            entries.push({ q: pos.q, r: pos.r, code });
+          }
+          entries.sort((a, b) => (a.q - b.q) || (a.r - b.r));
+          let out = turn + '|';
+          for (let i = 0; i < entries.length; i++) {
+            const e = entries[i];
+            out += (e.q - minQ) + ',' + (e.r - minR) + ':' + e.code + ';';
+          }
+          return out;
+        }
+
+        /**
+         * 盤面啟發式評估（使用單次 Tarjan 割點計算，高效無卡頓）
+         */
+        function evaluateBoard(board, hands, turnsTaken, aiPlayer) {
+          const opp = aiPlayer === 'W' ? 'B' : 'W';
+          const myQ = getQueenInfo(board, aiPlayer);
+          const oppQ = getQueenInfo(board, opp);
+
+          if (myQ.surround === 6 && oppQ.surround === 6) return 0;
+          if (oppQ.surround === 6) return 99999;
+          if (myQ.surround === 6) return -99999;
+
+          let score = 0;
+
+          // 1. 雙方蜂后包圍數（非線性權重，防守略重於進攻避免自填送頭）
+          score += SURROUND_WEIGHT[oppQ.surround] * 1.12;
+          score -= SURROUND_WEIGHT[myQ.surround] * 1.28;
+
+          // 2. 甲蟲壓頂蜂后
+          if (oppQ.covered) score += 170;
+          if (myQ.covered) score -= 190;
+
+          // 3. 單次 Tarjan 割點計算全場行動力與釘死敵方主力加分
+          const artPoints = findArticulationPoints(board);
+          const myQPlaced = hands[aiPlayer].Q === 0;
+          const oppQPlaced = hands[opp].Q === 0;
+
+          for (const [k, st] of board.entries()) {
+            const tp = st[st.length - 1];
+            const val = PIECE_INFO[tp.type].value;
+            const mobile = st.length >= 2 || !artPoints.has(k);
+
+            if (tp.player === aiPlayer) {
+              if (myQPlaced) score += mobile ? val * 1.35 : -val * 0.55;
+              if (st.length >= 2) score += 50; // 甲蟲在高空
+            } else {
+              if (oppQPlaced) score -= mobile ? val * 1.35 : -val * 0.85; // 釘死敵方主力大幅加分
+              if (st.length >= 2) score -= 55;
+            }
+          }
+
+          // 4. 敵后周圍直接空投點偵測
+          if (oppQ.key) {
+            for (let d = 0; d < 6; d++) {
+              const nq = oppQ.q + DIRS[d][0];
+              const nr = oppQ.r + DIRS[d][1];
+              const nk = keyOf(nq, nr);
+              if (!board.has(nk)) {
+                let touchesMy = false;
+                let touchesOpp = false;
+                for (let d2 = 0; d2 < 6; d2++) {
+                  const tp = topPiece(board, keyOf(nq + DIRS[d2][0], nr + DIRS[d2][1]));
+                  if (tp) {
+                    if (tp.player === aiPlayer) touchesMy = true;
+                    else {
+                      touchesOpp = true;
+                      break;
+                    }
+                  }
+                }
+                if (touchesMy && !touchesOpp) score += 70;
+              }
+            }
+          }
+
+          // 5. 手牌保留適度彈性（保留蚱蜢破窄門與兵蟻控場）
+          score += hands[aiPlayer].A * 4 + hands[aiPlayer].G * 3.5 + hands[aiPlayer].B * 2;
+          score -= hands[opp].A * 4 + hands[opp].G * 3.5 + hands[opp].B * 2;
+
+          return score;
+        }
+
+        /**
+         * 走法排序（Move Ordering），大幅提升 Alpha-Beta 剪枝率
+         */
+        function orderMoves(board, moves, mover, pvMove) {
+          const opp = mover === 'W' ? 'B' : 'W';
+          const oppQ = getQueenInfo(board, opp);
+          const myQ = getQueenInfo(board, mover);
+          const oppNeighbors = new Set();
+          const myNeighbors = new Set();
+
+          if (oppQ.key) {
+            for (let d = 0; d < 6; d++) oppNeighbors.add(keyOf(oppQ.q + DIRS[d][0], oppQ.r + DIRS[d][1]));
+          }
+          if (myQ.key) {
+            for (let d = 0; d < 6; d++) myNeighbors.add(keyOf(myQ.q + DIRS[d][0], myQ.r + DIRS[d][1]));
+          }
+
+          const scored = new Array(moves.length);
+          for (let i = 0; i < moves.length; i++) {
+            const m = moves[i];
+            let p = 0;
+
+            // 上一層迭代加深的最佳走法（PV Move）排在最前面
+            if (pvMove && m.kind === pvMove.kind && m.toKey === pvMove.toKey &&
+                m.fromKey === pvMove.fromKey && m.pieceType === pvMove.pieceType) {
+              p += 10000;
+            }
+            if (oppQ.key && m.toKey === oppQ.key) p += 600;     // 甲蟲壓頂敵后
+            if (oppNeighbors.has(m.toKey)) p += 160;            // 直接圍攻敵后
+            if (myNeighbors.has(m.toKey) && !(m.kind === 'move' && m.pieceType === 'Q')) {
+              p -= 90;                                          // 避免隨意自填己方蜂后旁
+            }
+            if (m.kind === 'move' && m.pieceType === 'Q' && myQ.surround >= 3) {
+              p += 220;                                         // 己后受威脅時優先考慮脫逃
+            }
+            if (m.kind === 'place' && m.pieceType === 'Q') p += 85;
+            if (m.kind === 'place' && m.pieceType === 'A') p += 50;
+            if (m.kind === 'move' && m.pieceType === 'A') p += 45;
+            if (m.kind === 'move' && m.pieceType === 'B') p += 48;
+            if (m.kind === 'move' && m.pieceType === 'G') p += 35;
+
+            scored[i] = { m, p };
+          }
+
+          scored.sort((a, b) => b.p - a.p);
+          return scored.map(x => x.m);
+        }
+
+        function hexDist(q1, r1, q2, r2) {
+          return Math.max(Math.abs(q1 - q2), Math.abs(r1 - r2), Math.abs((q1 + r1) - (q2 + r2)));
+        }
+
+        /**
+         * 同步版 AI 決策（供 Inline Web Worker 背景執行）
+         * 嚴格遵守各難度的時間上限、節點上限與迭代加深中斷機制。
+         */
+        function chooseAIMoveSync(board, hands, turnsTaken, aiPlayer, difficulty, tournamentRule) {
+          const opp = aiPlayer === 'W' ? 'B' : 'W';
+          const rawMoves = getAllLegalMoves(board, hands, turnsTaken, aiPlayer, tournamentRule);
+          if (rawMoves.length === 0) {
+            return { move: { kind: 'pass', player: aiPlayer }, depth: 0, nodes: 0 };
+          }
+          if (rawMoves.length === 1) {
+            return { move: rawMoves[0], depth: 1, nodes: 1 };
+          }
+
+          // ---- 簡單（入門）：< 80ms 單層快速挑選 ----
+          if (difficulty === 'easy') {
+            const oppQ = getQueenInfo(board, opp);
+            // 2~4 手較高機率主動放蜂后
+            if (hands[aiPlayer].Q > 0 && turnsTaken[aiPlayer] >= 1 && Math.random() < 0.52) {
+              const qMoves = rawMoves.filter(m => m.kind === 'place' && m.pieceType === 'Q');
+              if (qMoves.length > 0) {
+                return { move: qMoves[Math.floor(Math.random() * qMoves.length)], depth: 1, nodes: rawMoves.length };
+              }
+            }
+            // 略微偏好靠近敵方蜂后
+            if (oppQ.key && Math.random() < 0.38) {
+              const near = rawMoves.filter(m => {
+                const pos = parseKey(m.toKey);
+                return hexDist(pos.q, pos.r, oppQ.q, oppQ.r) <= 1;
+              });
+              if (near.length > 0) {
+                return { move: near[Math.floor(Math.random() * near.length)], depth: 1, nodes: rawMoves.length };
+              }
+            }
+            return { move: rawMoves[Math.floor(Math.random() * rawMoves.length)], depth: 1, nodes: rawMoves.length };
+          }
+
+          // ---- 中等 / 困難：迭代加深 Alpha-Beta 搜尋 ----
+          const isHard = difficulty === 'hard';
+          const timeLimit = isHard ? 1000 : 400;
+          const maxNodes = isHard ? 10000 : 2500;
+          const maxDepth = isHard ? 3 : 2;
+          const branchCap = isHard ? 24 : 18;
+
+          const startTime = performance.now();
+          const deadline = startTime + timeLimit;
+          let nodes = 0;
+
+          function checkLimits() {
+            nodes++;
+            if (nodes >= maxNodes || performance.now() >= deadline) {
+              throw SEARCH_TIMEOUT;
+            }
+          }
+
+          function alphabeta(depth, alpha, beta, maximizing, consecutivePasses) {
+            checkLimits();
+
+            const myQ = getQueenInfo(board, aiPlayer);
+            const oppQ = getQueenInfo(board, opp);
+            if (myQ.surround === 6 && oppQ.surround === 6) return 0;
+            if (oppQ.surround === 6) return 99999 + depth * 10;
+            if (myQ.surround === 6) return -99999 - depth * 10;
+            if (depth === 0) {
+              return evaluateBoard(board, hands, turnsTaken, aiPlayer);
+            }
+
+            const curPlayer = maximizing ? aiPlayer : opp;
+            let curMoves = getAllLegalMoves(board, hands, turnsTaken, curPlayer, tournamentRule);
+
+            // 處理無步可走（Pass），連續兩次強制判和避免無限遞迴
+            if (curMoves.length === 0) {
+              if (consecutivePasses >= 1) return 0;
+              turnsTaken[curPlayer]++;
+              let val;
+              try {
+                val = alphabeta(depth - 1, alpha, beta, !maximizing, consecutivePasses + 1);
+              } finally {
+                turnsTaken[curPlayer]--;
+              }
+              return val;
+            }
+
+            // 深度 >= 2 時限制展開前 branchCap 個高評分候選步，防止高分支因子爆炸
+            curMoves = orderMoves(board, curMoves, curPlayer, null);
+            if (curMoves.length > branchCap) {
+              curMoves = curMoves.slice(0, branchCap);
+            }
+
+            if (maximizing) {
+              let value = -Infinity;
+              for (let i = 0; i < curMoves.length; i++) {
+                const m = curMoves[i];
+                makeMove(board, hands, turnsTaken, m);
+                let sc;
+                try {
+                  sc = alphabeta(depth - 1, alpha, beta, false, 0);
+                } finally {
+                  unmakeMove(board, hands, turnsTaken, m);
+                }
+                if (sc > value) value = sc;
+                if (value > alpha) alpha = value;
+                if (alpha >= beta) break;
+              }
+              return value;
+            } else {
+              let value = Infinity;
+              for (let i = 0; i < curMoves.length; i++) {
+                const m = curMoves[i];
+                makeMove(board, hands, turnsTaken, m);
+                let sc;
+                try {
+                  sc = alphabeta(depth - 1, alpha, beta, true, 0);
+                } finally {
+                  unmakeMove(board, hands, turnsTaken, m);
+                }
+                if (sc < value) value = sc;
+                if (value < beta) beta = value;
+                if (alpha >= beta) break;
+              }
+              return value;
+            }
+          }
+
+          // 先快速跑完 Depth 1（保證 <30ms 內就有合法最佳保底步）
+          let bestMove = orderMoves(board, rawMoves, aiPlayer, null)[0];
+          let completedDepth = 0;
+
+          // 迭代加深：Depth 1 -> 2 (-> 3)
+          for (let depth = 1; depth <= maxDepth; depth++) {
+            let rootMoves = orderMoves(board, rawMoves, aiPlayer, bestMove);
+            if (depth >= 2 && rootMoves.length > branchCap) {
+              rootMoves = rootMoves.slice(0, branchCap);
+            }
+
+            let depthBestMove = rootMoves[0];
+            let depthBestScore = -Infinity;
+            let alpha = -Infinity;
+            let completedThisDepth = true;
+
+            try {
+              for (let i = 0; i < rootMoves.length; i++) {
+                const m = rootMoves[i];
+                makeMove(board, hands, turnsTaken, m);
+                let sc;
+                try {
+                  // 立即絕殺直接回傳
+                  const oppQ = getQueenInfo(board, opp);
+                  const myQ = getQueenInfo(board, aiPlayer);
+                  if (oppQ.surround === 6 && myQ.surround < 6) {
+                    return { move: m, depth, nodes };
+                  }
+                  if (depth === 1) {
+                    checkLimits();
+                    sc = evaluateBoard(board, hands, turnsTaken, aiPlayer) + (isHard ? 0 : (Math.random() * 4 - 2));
+                  } else {
+                    sc = alphabeta(depth - 1, alpha, Infinity, false, 0);
+                  }
+                } finally {
+                  unmakeMove(board, hands, turnsTaken, m);
+                }
+
+                if (sc > depthBestScore) {
+                  depthBestScore = sc;
+                  depthBestMove = m;
+                }
+                if (depthBestScore > alpha) alpha = depthBestScore;
+              }
+            } catch (err) {
+              if (err === SEARCH_TIMEOUT) {
+                completedThisDepth = false;
+              } else {
+                throw err;
+              }
+            }
+
+            if (completedThisDepth) {
+              bestMove = depthBestMove;
+              completedDepth = depth;
+              if (depthBestScore >= 90000) break; // 已找到必勝解
+            } else {
+              // 若尚未完成 Depth 1 卻意外超時，保留目前最佳步
+              if (completedDepth === 0) bestMove = depthBestMove;
+              break;
+            }
+          }
+
+          return { move: bestMove, depth: completedDepth, nodes };
+        }
+
+        /**
+         * 降級用：主執行緒分片非同步搜尋（每 ~8ms 讓出執行緒，絕不造成瀏覽器無回應）
+         */
+        async function chooseAIMoveAsyncFallback(board, hands, turnsTaken, aiPlayer, difficulty, tournamentRule, isCancelled) {
+          const opp = aiPlayer === 'W' ? 'B' : 'W';
+          const rawMoves = getAllLegalMoves(board, hands, turnsTaken, aiPlayer, tournamentRule);
+          if (rawMoves.length === 0) return { move: { kind: 'pass', player: aiPlayer }, depth: 0, nodes: 0 };
+          if (rawMoves.length === 1) return { move: rawMoves[0], depth: 1, nodes: 1 };
+
+          if (difficulty === 'easy') {
+            return chooseAIMoveSync(board, hands, turnsTaken, aiPlayer, 'easy', tournamentRule);
+          }
+
+          const isHard = difficulty === 'hard';
+          const timeLimit = isHard ? 1000 : 400;
+          const maxNodes = isHard ? 10000 : 2500;
+          const maxDepth = isHard ? 3 : 2;
+          const branchCap = isHard ? 24 : 18;
+
+          const startTime = performance.now();
+          const deadline = startTime + timeLimit;
+          let sliceStart = startTime;
+          let nodes = 0;
+
+          async function maybeYield() {
+            if (isCancelled()) throw { __cancelled: true };
+            const now = performance.now();
+            if (now - sliceStart >= 8) {
+              await new Promise(r => setTimeout(r, 0));
+              if (isCancelled()) throw { __cancelled: true };
+              sliceStart = performance.now();
+            }
+          }
+
+          function checkLimitsSync() {
+            nodes++;
+            if (nodes >= maxNodes || performance.now() >= deadline) {
+              throw SEARCH_TIMEOUT;
+            }
+          }
+
+          async function alphabetaAsync(depth, alpha, beta, maximizing, consecutivePasses) {
+            checkLimitsSync();
+            await maybeYield();
+
+            const myQ = getQueenInfo(board, aiPlayer);
+            const oppQ = getQueenInfo(board, opp);
+            if (myQ.surround === 6 && oppQ.surround === 6) return 0;
+            if (oppQ.surround === 6) return 99999 + depth * 10;
+            if (myQ.surround === 6) return -99999 - depth * 10;
+            if (depth === 0) {
+              return evaluateBoard(board, hands, turnsTaken, aiPlayer);
+            }
+
+            const curPlayer = maximizing ? aiPlayer : opp;
+            let curMoves = getAllLegalMoves(board, hands, turnsTaken, curPlayer, tournamentRule);
+            if (curMoves.length === 0) {
+              if (consecutivePasses >= 1) return 0;
+              turnsTaken[curPlayer]++;
+              let val;
+              try {
+                val = await alphabetaAsync(depth - 1, alpha, beta, !maximizing, consecutivePasses + 1);
+              } finally {
+                turnsTaken[curPlayer]--;
+              }
+              return val;
+            }
+
+            curMoves = orderMoves(board, curMoves, curPlayer, null);
+            if (curMoves.length > branchCap) curMoves = curMoves.slice(0, branchCap);
+
+            if (maximizing) {
+              let value = -Infinity;
+              for (let i = 0; i < curMoves.length; i++) {
+                const m = curMoves[i];
+                makeMove(board, hands, turnsTaken, m);
+                let sc;
+                try {
+                  sc = await alphabetaAsync(depth - 1, alpha, beta, false, 0);
+                } finally {
+                  unmakeMove(board, hands, turnsTaken, m);
+                }
+                if (sc > value) value = sc;
+                if (value > alpha) alpha = value;
+                if (alpha >= beta) break;
+              }
+              return value;
+            } else {
+              let value = Infinity;
+              for (let i = 0; i < curMoves.length; i++) {
+                const m = curMoves[i];
+                makeMove(board, hands, turnsTaken, m);
+                let sc;
+                try {
+                  sc = await alphabetaAsync(depth - 1, alpha, beta, true, 0);
+                } finally {
+                  unmakeMove(board, hands, turnsTaken, m);
+                }
+                if (sc < value) value = sc;
+                if (value < beta) beta = value;
+                if (alpha >= beta) break;
+              }
+              return value;
+            }
+          }
+
+          let bestMove = orderMoves(board, rawMoves, aiPlayer, null)[0];
+          let completedDepth = 0;
+
+          for (let depth = 1; depth <= maxDepth; depth++) {
+            let rootMoves = orderMoves(board, rawMoves, aiPlayer, bestMove);
+            if (depth >= 2 && rootMoves.length > branchCap) rootMoves = rootMoves.slice(0, branchCap);
+
+            let depthBestMove = rootMoves[0];
+            let depthBestScore = -Infinity;
+            let alpha = -Infinity;
+            let completedThisDepth = true;
+
+            try {
+              for (let i = 0; i < rootMoves.length; i++) {
+                const m = rootMoves[i];
+                makeMove(board, hands, turnsTaken, m);
+                let sc;
+                try {
+                  const oppQ = getQueenInfo(board, opp);
+                  const myQ = getQueenInfo(board, aiPlayer);
+                  if (oppQ.surround === 6 && myQ.surround < 6) {
+                    return { move: m, depth, nodes };
+                  }
+                  if (depth === 1) {
+                    checkLimitsSync();
+                    await maybeYield();
+                    sc = evaluateBoard(board, hands, turnsTaken, aiPlayer) + (isHard ? 0 : (Math.random() * 4 - 2));
+                  } else {
+                    sc = await alphabetaAsync(depth - 1, alpha, Infinity, false, 0);
+                  }
+                } finally {
+                  unmakeMove(board, hands, turnsTaken, m);
+                }
+
+                if (sc > depthBestScore) {
+                  depthBestScore = sc;
+                  depthBestMove = m;
+                }
+                if (depthBestScore > alpha) alpha = depthBestScore;
+              }
+            } catch (err) {
+              if (err && err.__cancelled) return null;
+              if (err === SEARCH_TIMEOUT) {
+                completedThisDepth = false;
+              } else {
+                throw err;
+              }
+            }
+
+            if (completedThisDepth) {
+              bestMove = depthBestMove;
+              completedDepth = depth;
+              if (depthBestScore >= 90000) break;
+            } else {
+              if (completedDepth === 0) bestMove = depthBestMove;
+              break;
+            }
+          }
+
+          return { move: bestMove, depth: completedDepth, nodes };
+        }
+
+        return {
+          DIRS,
+          PIECE_TYPES,
+          PIECE_INFO,
+          keyOf,
+          parseKey,
+          topPiece,
+          stackHeight,
+          findArticulationPoints,
+          isPieceMobileByOneHive,
+          getLegalPlacements,
+          getPieceMoves,
+          getAllLegalMoves,
+          getQueenInfo,
+          makeMove,
+          unmakeMove,
+          computePositionHash,
+          chooseAIMoveSync,
+          chooseAIMoveAsyncFallback
+        };
+      }
+
+      // 主執行緒實例化規則引擎
+      const Engine = createHiveEngine();
+
+      /* =========================================================
+         Inline Web Worker 管理器（支援自動降級分片非同步模式）
+         ========================================================= */
+      let aiWorker = null;
+      let workerBlobUrl = null;
+      let workerSupported = typeof Worker !== 'undefined' && typeof Blob !== 'undefined';
+      let currentAIRequestId = 0;
+
+      function initAIWorker() {
+        if (!workerSupported) return null;
+        if (aiWorker) return aiWorker;
+        try {
+          if (!workerBlobUrl) {
+            const workerSrc = `
+              'use strict';
+              const createHiveEngine = ${createHiveEngine.toString()};
+              const Engine = createHiveEngine();
+              self.onmessage = function(e) {
+                const data = e.data;
+                try {
+                  const board = new Map(data.boardEntries);
+                  const hands = data.hands;
+                  const turnsTaken = data.turnsTaken;
+                  const res = Engine.chooseAIMoveSync(
+                    board,
+                    hands,
+                    turnsTaken,
+                    data.aiPlayer,
+                    data.difficulty,
+                    data.tournamentRule
+                  );
+                  self.postMessage({ requestId: data.requestId, ok: true, result: res });
+                } catch (err) {
+                  self.postMessage({
+                    requestId: data.requestId,
+                    ok: false,
+                    error: err && err.message ? err.message : String(err)
+                  });
+                }
+              };
+            `;
+            const blob = new Blob([workerSrc], { type: 'application/javascript' });
+            workerBlobUrl = URL.createObjectURL(blob);
+          }
+          aiWorker = new Worker(workerBlobUrl);
+          return aiWorker;
+        } catch (err) {
+          // 環境受限時自動降級至分片非同步模式
+          workerSupported = false;
+          aiWorker = null;
+          return null;
+        }
+      }
+
+      function cancelPendingAI() {
+        currentAIRequestId++;
+        if (aiWorker) {
+          try {
+            aiWorker.terminate();
+          } catch (_) {}
+          aiWorker = null;
+        }
+        state.aiBusy = false;
+        document.getElementById('ai-thinking').classList.add('hidden');
+      }
+
+      /**
+       * 發起背景 AI 搜尋（優先 Web Worker；失敗則自動改用分片非同步搜尋）
+       */
+      function requestAIMove(onComplete) {
+        const reqId = ++currentAIRequestId;
+        state.aiBusy = true;
+
+        const thinkingEl = document.getElementById('ai-thinking');
+        const thinkingText = document.getElementById('ai-thinking-text');
+        const diffLabel = { easy: '簡單', medium: '中等', hard: '困難' }[state.difficulty];
+        thinkingText.textContent = `電腦（${diffLabel}）背景思考中...`;
+        thinkingEl.classList.remove('hidden');
+
+        // 序列化目前棋盤快照
+        const boardEntries = [];
+        for (const [k, st] of state.board.entries()) {
+          boardEntries.push([k, st.map(p => ({ player: p.player, type: p.type }))]);
+        }
+        const handsCopy = { W: { ...state.hands.W }, B: { ...state.hands.B } };
+        const turnsCopy = { ...state.turnsTaken };
+
+        const worker = initAIWorker();
+        if (worker) {
+          // 視覺保險絲：超過最大搜尋上限 + 1.5 秒仍無回應則強制終止並降級
+          const watchdog = setTimeout(() => {
+            if (reqId !== currentAIRequestId) return;
+            cancelPendingAI();
+            workerSupported = false;
+            runFallbackAsync(reqId, boardEntries, handsCopy, turnsCopy, onComplete);
+          }, 2600);
+
+          worker.onmessage = (e) => {
+            clearTimeout(watchdog);
+            if (reqId !== currentAIRequestId || state.gameOver) return;
+            state.aiBusy = false;
+            thinkingEl.classList.add('hidden');
+            if (e.data && e.data.ok && e.data.result) {
+              onComplete(e.data.result.move);
+            } else {
+              // 若 Worker 內部發生例外，自動降級處理
+              runFallbackAsync(reqId, boardEntries, handsCopy, turnsCopy, onComplete);
+            }
+          };
+
+          worker.onerror = () => {
+            clearTimeout(watchdog);
+            if (reqId !== currentAIRequestId) return;
+            workerSupported = false;
+            try { worker.terminate(); } catch (_) {}
+            aiWorker = null;
+            runFallbackAsync(reqId, boardEntries, handsCopy, turnsCopy, onComplete);
+          };
+
+          // 略微延遲 120ms 讓玩家先看清自己的落子動畫再啟動運算
+          setTimeout(() => {
+            if (reqId !== currentAIRequestId || state.gameOver) {
+              clearTimeout(watchdog);
+              return;
+            }
+            try {
+              worker.postMessage({
+                requestId: reqId,
+                boardEntries,
+                hands: handsCopy,
+                turnsTaken: turnsCopy,
+                aiPlayer: state.turn,
+                difficulty: state.difficulty,
+                tournamentRule: state.tournamentRule
+              });
+            } catch (_) {
+              clearTimeout(watchdog);
+              workerSupported = false;
+              runFallbackAsync(reqId, boardEntries, handsCopy, turnsCopy, onComplete);
+            }
+          }, 120);
+        } else {
+          setTimeout(() => {
+            if (reqId !== currentAIRequestId || state.gameOver) return;
+            runFallbackAsync(reqId, boardEntries, handsCopy, turnsCopy, onComplete);
+          }, 120);
+        }
+      }
+
+      async function runFallbackAsync(reqId, boardEntries, handsCopy, turnsCopy, onComplete) {
+        if (reqId !== currentAIRequestId || state.gameOver) return;
+        state.aiBusy = true;
+        const thinkingEl = document.getElementById('ai-thinking');
+        thinkingEl.classList.remove('hidden');
+
+        const simBoard = new Map(boardEntries.map(([k, st]) => [k, st.map(p => ({ ...p }))]));
+        const res = await Engine.chooseAIMoveAsyncFallback(
+          simBoard,
+          { W: { ...handsCopy.W }, B: { ...handsCopy.B } },
+          { ...turnsCopy },
+          state.turn,
+          state.difficulty,
+          state.tournamentRule,
+          () => reqId !== currentAIRequestId || state.gameOver
+        );
+
+        if (reqId !== currentAIRequestId || state.gameOver || !res) return;
+        state.aiBusy = false;
+        thinkingEl.classList.add('hidden');
+        onComplete(res.move);
+      }
+
+      /* =========================================================
+         SVG 幾何繪圖與客製昆蟲圖示
+         ========================================================= */
+      const HEX_SIZE = 44;
+      const SQRT3 = Math.sqrt(3);
+
+      const hexToPixel = (q, r) => ({
+        x: HEX_SIZE * (SQRT3 * q + (SQRT3 / 2) * r),
+        y: HEX_SIZE * (1.5 * r)
+      });
+
+      function hexPoints(cx, cy, size) {
+        const pts = [];
+        for (let i = 0; i < 6; i++) {
+          const angle = (Math.PI / 180) * (60 * i - 30);
+          pts.push(`${(cx + size * Math.cos(angle)).toFixed(2)},${(cy + size * Math.sin(angle)).toFixed(2)}`);
+        }
+        return pts.join(' ');
+      }
+
+      function getInsectSVG(type, strokeColor, fillColor) {
+        switch (type) {
+          case 'Q': // 蜂后：皇冠 + 蜜蜂雙翼與條紋腹部
+            return `
+              <g stroke="${strokeColor}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M-8,-14 L-5,-9 L0,-15 L5,-9 L8,-14 L7,-7 L-7,-7 Z" fill="${fillColor}" />
+                <ellipse cx="0" cy="4" rx="7" ry="10" fill="${fillColor}" />
+                <path d="M-6,1 L6,1 M-6,6 L6,6 M-4,10 L4,10" stroke-width="1.8" />
+                <path d="M-7,-1 C-16,-7 -18,3 -8,5" fill="${fillColor}" fill-opacity="0.35" />
+                <path d="M7,-1 C16,-7 18,3 8,5" fill="${fillColor}" fill-opacity="0.35" />
+              </g>`;
+          case 'A': // 兵蟻：頭胸腹三節 + 觸角 + 六足
+            return `
+              <g stroke="${strokeColor}" fill="${fillColor}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="0" cy="-10" r="4.2" />
+                <ellipse cx="0" cy="-1" rx="3.4" ry="4.5" />
+                <ellipse cx="0" cy="9" rx="5.2" ry="6.2" />
+                <path d="M-2,-13 L-6,-18 M2,-13 L6,-18" fill="none" />
+                <path d="M-3,-3 L-11,-7 M3,-3 L11,-7 M-3,0 L-12,1 M3,0 L12,1 M-4,4 L-11,10 M4,4 L11,10" fill="none" />
+              </g>`;
+          case 'B': // 甲蟲：圓甲鞘翅 + 大顎
+            return `
+              <g stroke="${strokeColor}" fill="${fillColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M-4,-11 L-7,-16 M4,-11 L7,-16" fill="none" stroke-width="2.2" />
+                <ellipse cx="0" cy="2" rx="9.5" ry="11.5" />
+                <path d="M-9,-3 Q0,-6 9,-3" fill="none" />
+                <path d="M0,-4 L0,13" fill="none" />
+                <path d="M-9,-4 L-14,-8 M9,-4 L14,-8 M-10,2 L-15,3 M10,2 L15,3 M-8,8 L-13,13 M8,8 L13,13" fill="none" stroke-width="1.8" />
+              </g>`;
+          case 'G': // 蚱蜢：修長身體 + 後跳長腿
+            return `
+              <g stroke="${strokeColor}" fill="${fillColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <ellipse cx="0" cy="0" rx="4.2" ry="12" />
+                <path d="M-2,-11 L-6,-17 M2,-11 L6,-17" fill="none" stroke-width="1.7" />
+                <path d="M-4,-4 L-10,-8 M4,-4 L10,-8" fill="none" stroke-width="1.7" />
+                <path d="M-4,2 L-13,-7 L-11,11" fill="none" stroke-width="2.2" />
+                <path d="M4,2 L13,-7 L11,11" fill="none" stroke-width="2.2" />
+              </g>`;
+          case 'S': // 蜘蛛：頭胸 + 圓腹 + 八足
+            return `
+              <g stroke="${strokeColor}" fill="${fillColor}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="0" cy="-6" r="4.5" />
+                <ellipse cx="0" cy="5.5" rx="6.8" ry="7.8" />
+                <path d="M-4,-8 L-12,-14 M4,-8 L12,-14" fill="none" />
+                <path d="M-4,-5 L-14,-6 M4,-5 L14,-6" fill="none" />
+                <path d="M-5,-1 L-14,3 M5,-1 L14,3" fill="none" />
+                <path d="M-5,4 L-12,13 M5,4 L12,13" fill="none" />
+              </g>`;
+          default:
+            return '';
+        }
+      }
+
+      /* =========================================================
+         遊戲主狀態管理與流程控制
+         ========================================================= */
+      const state = {
+        mode: 'pve',          // 'pve' | 'pvp'
+        difficulty: 'medium', // 'easy' | 'medium' | 'hard'
+        playerSide: 'W',      // PvE 玩家執色
+        tournamentRule: true, // 首手禁下蜂后
+
+        board: new Map(),
+        hands: { W: {}, B: {} },
+        turn: 'W',
+        turnsTaken: { W: 0, B: 0 },
+        totalPlies: 0,
+        consecutivePasses: 0,
+        gameOver: false,
+        winner: null,
+        winReason: '',
+
+        selectedHandType: null,
+        selectedBoardKey: null,
+        legalTargets: [],
+        lastMove: null,
+        history: [],
+        positionCounts: new Map(),
+        aiBusy: false
+      };
+
+      function createInitialHand() {
+        return { Q: 1, A: 3, B: 2, G: 3, S: 2 };
+      }
+
+      function clearSelection() {
+        state.selectedHandType = null;
+        state.selectedBoardKey = null;
+        state.legalTargets = [];
+      }
+
+      function saveSnapshot() {
+        const boardCopy = new Map();
+        for (const [k, st] of state.board.entries()) {
+          boardCopy.set(k, st.map(p => ({ player: p.player, type: p.type })));
+        }
+        state.history.push({
+          board: boardCopy,
+          hands: { W: { ...state.hands.W }, B: { ...state.hands.B } },
+          turn: state.turn,
+          turnsTaken: { ...state.turnsTaken },
+          totalPlies: state.totalPlies,
+          consecutivePasses: state.consecutivePasses,
+          lastMove: state.lastMove ? { ...state.lastMove } : null,
+          positionCounts: new Map(state.positionCounts)
+        });
+      }
+
+      function restoreSnapshot(snap) {
+        state.board = snap.board;
+        state.hands = snap.hands;
+        state.turn = snap.turn;
+        state.turnsTaken = snap.turnsTaken;
+        state.totalPlies = snap.totalPlies;
+        state.consecutivePasses = snap.consecutivePasses;
+        state.lastMove = snap.lastMove;
+        state.positionCounts = snap.positionCounts;
+        state.gameOver = false;
+        state.winner = null;
+        state.winReason = '';
+        clearSelection();
+      }
+
+      function startNewGame() {
+        cancelPendingAI();
+        state.board = new Map();
+        state.hands = { W: createInitialHand(), B: createInitialHand() };
+        state.turn = 'W';
+        state.turnsTaken = { W: 0, B: 0 };
+        state.totalPlies = 0;
+        state.consecutivePasses = 0;
+        state.gameOver = false;
+        state.winner = null;
+        state.winReason = '';
+        state.lastMove = null;
+        state.history = [];
+        state.positionCounts = new Map();
+        clearSelection();
+
+        document.getElementById('gameover-modal').classList.add('hidden');
+        document.getElementById('pass-banner').classList.add('hidden');
+        document.getElementById('stack-inspector').classList.add('hidden');
+
+        resetCamera();
+        updateUI();
+        checkTurnStart();
+      }
+
+      function isAITurn() {
+        return state.mode === 'pve' && state.turn !== state.playerSide && !state.gameOver;
+      }
+
+      function executeMove(move) {
+        if (state.gameOver) return;
+        saveSnapshot();
+
+        if (move.kind !== 'pass') {
+          Engine.makeMove(state.board, state.hands, state.turnsTaken, move);
+          state.consecutivePasses = 0;
+        } else {
+          state.turnsTaken[move.player]++;
+          state.consecutivePasses++;
+        }
+
+        state.totalPlies++;
+        state.lastMove = move;
+        state.turn = state.turn === 'W' ? 'B' : 'W';
+        clearSelection();
+
+        // 勝負與和局判定
+        const wQ = Engine.getQueenInfo(state.board, 'W');
+        const bQ = Engine.getQueenInfo(state.board, 'B');
+
+        if (wQ.surround === 6 && bQ.surround === 6) {
+          endGame('DRAW', '雙方蜂后同時被完全包圍，本局判為和局！');
+        } else if (wQ.surround === 6) {
+          endGame('B', '白方蜂后周圍 6 格已被完全包圍。');
+        } else if (bQ.surround === 6) {
+          endGame('W', '黑方蜂后周圍 6 格已被完全包圍。');
+        } else if (state.consecutivePasses >= 2) {
+          endGame('DRAW', '雙方連續皆無任何合法步數可走，本局判為和局。');
+        } else {
+          const hash = Engine.computePositionHash(state.board, state.turn);
+          const cnt = (state.positionCounts.get(hash) || 0) + 1;
+          state.positionCounts.set(hash, cnt);
+          if (cnt >= 3) {
+            endGame('DRAW', '完全相同的盤面重複出現 3 次，判為和局。');
+          }
+        }
+
+        updateUI();
+        if (!state.gameOver) {
+          checkTurnStart();
+        }
+      }
+
+      function endGame(winner, reason) {
+        cancelPendingAI();
+        state.gameOver = true;
+        state.winner = winner;
+        state.winReason = reason;
+
+        const iconEl = document.getElementById('go-icon');
+        const titleEl = document.getElementById('go-title');
+        const descEl = document.getElementById('go-desc');
+
+        if (winner === 'DRAW') {
+          iconEl.textContent = '🤝';
+          titleEl.textContent = '平手和局';
+        } else {
+          iconEl.textContent = '🏆';
+          titleEl.textContent = winner === 'W' ? '白方獲勝！' : '黑方獲勝！';
+        }
+        descEl.textContent = reason;
+        document.getElementById('gameover-modal').classList.remove('hidden');
+      }
+
+      function checkTurnStart() {
+        const passBanner = document.getElementById('pass-banner');
+
+        if (isAITurn()) {
+          passBanner.classList.add('hidden');
+          requestAIMove((aiMove) => {
+            if (!aiMove) return;
+            if (aiMove.kind === 'pass') {
+              showToast('電腦無任何合法步數，強制跳過回合');
+            }
+            executeMove(aiMove);
+          });
+          return;
+        }
+
+        // 玩家回合檢查是否有合法步可走
+        const legalMoves = Engine.getAllLegalMoves(
+          state.board,
+          state.hands,
+          state.turnsTaken,
+          state.turn,
+          state.tournamentRule
+        );
+        if (legalMoves.length === 0) {
+          document.getElementById('pass-text').textContent =
+            `${state.turn === 'W' ? '白方' : '黑方'}無任何合法步數，必須跳過此回合。`;
+          passBanner.classList.remove('hidden');
+        } else {
+          passBanner.classList.add('hidden');
+        }
+      }
+
+      /* =========================================================
+         使用者互動處理（手牌點選、棋盤點選、疊壓檢視、Toast）
+         ========================================================= */
+      let toastTimer = null;
+      function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        box.textContent = msg;
+        box.classList.remove('hidden', 'toast-anim');
+        void box.offsetWidth;
+        box.classList.add('toast-anim');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
+      }
+
+      function onHandClick(player, type) {
+        if (state.gameOver || state.aiBusy) return;
+        if (player !== state.turn) {
+          showToast(`現在輪到${state.turn === 'W' ? '白方' : '黑方'}行動`);
+          return;
+        }
+        if (state.hands[player][type] <= 0) return;
+
+        if (state.tournamentRule && state.turnsTaken[player] === 0 && type === 'Q') {
+          showToast('競賽規則：第 1 手禁止放下蜂后');
+          return;
+        }
+        if (state.hands[player].Q > 0 && state.turnsTaken[player] >= 3 && type !== 'Q') {
+          showToast('第 4 手前必須放下蜂后！請選擇蜂后');
+          return;
+        }
+
+        if (state.selectedHandType === type) {
+          clearSelection();
+          renderBoard();
+          renderHands();
+          return;
+        }
+
+        const placements = Engine.getLegalPlacements(state.board, player);
+        if (placements.length === 0) {
+          showToast('目前棋盤上沒有合法的生棋點');
+          return;
+        }
+
+        state.selectedHandType = type;
+        state.selectedBoardKey = null;
+        state.legalTargets = placements;
+        renderBoard();
+        renderHands();
+      }
+
+      function onBoardPieceClick(key) {
+        const st = state.board.get(key);
+        if (st && st.length > 1) {
+          showStackInspector(key);
+        } else {
+          document.getElementById('stack-inspector').classList.add('hidden');
+        }
+
+        if (state.gameOver || state.aiBusy) return;
+
+        // 若該格是合法目標格（例如甲蟲爬頂目標），直接執行移動
+        if (state.legalTargets.includes(key)) {
+          onTargetClick(key);
+          return;
+        }
+
+        const tp = Engine.topPiece(state.board, key);
+        if (!tp) return;
+        if (tp.player !== state.turn) {
+          showToast(`這是對手棋子，目前輪到${state.turn === 'W' ? '白方' : '黑方'}`);
+          return;
+        }
+
+        if (state.hands[state.turn].Q > 0) {
+          showToast('尚未放下己方蜂后，禁止移動場上任何棋子');
+          return;
+        }
+
+        if (state.selectedBoardKey === key) {
+          clearSelection();
+          renderBoard();
+          return;
+        }
+
+        const artPoints = Engine.findArticulationPoints(state.board);
+        if (!Engine.isPieceMobileByOneHive(state.board, key, artPoints)) {
+          showToast('一巢規則鎖定：此棋子已被釘死，移開會導致蟲群斷裂');
+          clearSelection();
+          renderBoard();
+          return;
+        }
+
+        const moves = Engine.getPieceMoves(state.board, key, artPoints);
+        if (moves.length === 0) {
+          showToast('此棋子受窄門或地形阻擋，目前沒有合法落點');
+          clearSelection();
+          renderBoard();
+          return;
+        }
+
+        state.selectedBoardKey = key;
+        state.selectedHandType = null;
+        state.legalTargets = moves;
+        renderBoard();
+        renderHands();
+      }
+
+      function onTargetClick(toKey) {
+        if (state.gameOver || state.aiBusy) return;
+        if (state.selectedHandType) {
+          executeMove({
+            kind: 'place',
+            player: state.turn,
+            pieceType: state.selectedHandType,
+            toKey
+          });
+        } else if (state.selectedBoardKey) {
+          const tp = Engine.topPiece(state.board, state.selectedBoardKey);
+          executeMove({
+            kind: 'move',
+            player: state.turn,
+            pieceType: tp.type,
+            fromKey: state.selectedBoardKey,
+            toKey
+          });
+        }
+      }
+
+      function showStackInspector(key) {
+        const st = state.board.get(key);
+        const panel = document.getElementById('stack-inspector');
+        if (!st || st.length <= 1) {
+          panel.classList.add('hidden');
+          return;
+        }
+        document.getElementById('stack-coord').textContent = `(${key})`;
+        const list = document.getElementById('stack-list');
+        list.innerHTML = '';
+        for (let i = st.length - 1; i >= 0; i--) {
+          const p = st[i];
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between px-2 py-1 rounded bg-slate-800/90 border border-slate-700';
+          const colorText = p.player === 'W' ? '白' : '黑';
+          const badge = i === st.length - 1
+            ? '<span class="text-[10px] text-amber-300 font-bold">頂層</span>'
+            : `<span class="text-[10px] text-slate-500">第 ${st.length - i} 層</span>`;
+          row.innerHTML = `<span class="font-medium text-slate-200">${st.length - i}. ${colorText}${Engine.PIECE_INFO[p.type].name}</span>${badge}`;
+          list.appendChild(row);
+        }
+        panel.classList.remove('hidden');
+      }
+
+      /* =========================================================
+         介面與 SVG 六角棋盤渲染
+         ========================================================= */
+      function updateUI() {
+        const diffMap = { easy: '簡單', medium: '中等', hard: '困難' };
+        document.getElementById('mode-badge').textContent =
+          state.mode === 'pve' ? `PvE · ${diffMap[state.difficulty]}` : 'PvP · 雙人';
+        document.getElementById('turn-counter').textContent = `第 ${state.totalPlies + 1} 手`;
+
+        const turnInd = document.getElementById('turn-indicator');
+        if (state.gameOver) {
+          turnInd.textContent = state.winner === 'DRAW' ? '對局和局' : (state.winner === 'W' ? '白方獲勝' : '黑方獲勝');
+        } else {
+          turnInd.textContent = state.turn === 'W' ? '輪到白方' : '輪到黑方';
+        }
+
+        // 雙方蜂后包圍數與危急高亮
+        const wQ = Engine.getQueenInfo(state.board, 'W');
+        const bQ = Engine.getQueenInfo(state.board, 'B');
+        const wSur = document.getElementById('w-surround');
+        const bSur = document.getElementById('b-surround');
+        wSur.textContent = `${wQ.surround}/6`;
+        bSur.textContent = `${bQ.surround}/6`;
+        wSur.className = wQ.surround >= 4 ? 'font-black text-rose-400' : 'font-black text-amber-300';
+        bSur.className = bQ.surround >= 4 ? 'font-black text-rose-400' : 'font-black text-amber-300';
+
+        // 玩家 / 電腦標籤
+        document.getElementById('w-role-tag').textContent =
+          state.mode === 'pvp' ? '玩家 1' : (state.playerSide === 'W' ? '玩家' : '電腦');
+        document.getElementById('b-role-tag').textContent =
+          state.mode === 'pvp' ? '玩家 2' : (state.playerSide === 'B' ? '玩家' : '電腦');
+
+        // 第 4 手必下蜂后提醒
+        document.getElementById('w-queen-warn').classList.toggle(
+          'hidden',
+          !(state.turn === 'W' && state.hands.W.Q > 0 && state.turnsTaken.W >= 3 && !state.gameOver)
+        );
+        document.getElementById('b-queen-warn').classList.toggle(
+          'hidden',
+          !(state.turn === 'B' && state.hands.B.Q > 0 && state.turnsTaken.B >= 3 && !state.gameOver)
+        );
+
+        // 悔棋按鈕：只要有歷史紀錄即可按（即使 AI 思考中也能即時中斷並悔棋）
+        document.getElementById('btn-undo').disabled = state.history.length === 0;
+
+        renderHands();
+        renderBoard();
+      }
+
+      function renderHands() {
+        for (const player of ['W', 'B']) {
+          const container = document.getElementById(player === 'W' ? 'white-hand' : 'black-hand');
+          container.innerHTML = '';
+          const isTurn = state.turn === player && !state.gameOver && !isAITurn();
+
+          for (const type of Engine.PIECE_TYPES) {
+            const count = state.hands[player][type];
+            const isSelected = isTurn && state.selectedHandType === type;
+            const info = Engine.PIECE_INFO[type];
+
+            const btn = document.createElement('button');
+            btn.className = [
+              'shrink-0 flex items-center justify-between gap-2 px-2 py-1.5 md:px-2.5 md:py-2 rounded-xl border transition text-left',
+              count === 0
+                ? 'opacity-35 cursor-not-allowed border-slate-800 bg-slate-900/40'
+                : isSelected
+                  ? 'border-amber-400 bg-amber-500/20 shadow-md ring-1 ring-amber-400'
+                  : isTurn
+                    ? 'border-slate-700 bg-slate-800/80 hover:border-amber-400/60 hover:bg-slate-800 active:scale-95 cursor-pointer'
+                    : 'border-slate-800 bg-slate-900/50 opacity-75 cursor-default'
+            ].join(' ');
+
+            const stroke = player === 'W' ? '#1e293b' : '#fbbf24';
+            const fill = player === 'W' ? '#e2d9c8' : '#334155';
+            const bgIcon = player === 'W' ? 'bg-[#faf6ed] border-stone-400' : 'bg-slate-950 border-amber-500/50';
+
+            btn.innerHTML = `
+              <div class="flex items-center gap-1.5 md:gap-2">
+                <div class="w-7 h-7 md:w-8 md:h-8 rounded-lg border ${bgIcon} flex items-center justify-center shrink-0">
+                  <svg viewBox="-22 -22 44 44" class="w-5 h-5 md:w-6 md:h-6">${getInsectSVG(type, stroke, fill)}</svg>
+                </div>
+                <div class="leading-tight">
+                  <div class="text-xs font-bold text-slate-100 whitespace-nowrap">${info.name}</div>
+                  <div class="text-[10px] text-slate-400 hidden md:block">${info.en}</div>
+                </div>
+              </div>
+              <span class="text-xs font-black px-1.5 py-0.5 rounded-md ${count > 0 ? 'bg-slate-950/75 text-amber-300' : 'text-slate-500'}">×${count}</span>
+            `;
+
+            if (count > 0) {
+              btn.addEventListener('click', () => onHandClick(player, type));
+            }
+            container.appendChild(btn);
+          }
+        }
+      }
+
+      function renderBoard() {
+        const layerLast = document.getElementById('layer-lastmove');
+        const layerPieces = document.getElementById('layer-pieces');
+        const layerTargets = document.getElementById('layer-targets');
+        layerLast.innerHTML = '';
+        layerPieces.innerHTML = '';
+        layerTargets.innerHTML = '';
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+
+        // 1. 上一步起點 / 終點醒目標記
+        if (state.lastMove && state.lastMove.kind !== 'pass') {
+          const marks = [];
+          if (state.lastMove.fromKey) marks.push({ key: state.lastMove.fromKey, dashed: true });
+          if (state.lastMove.toKey) marks.push({ key: state.lastMove.toKey, dashed: false });
+
+          for (const mk of marks) {
+            const pos = Engine.parseKey(mk.key);
+            const pt = hexToPixel(pos.q, pos.r);
+            const poly = document.createElementNS(svgNS, 'polygon');
+            poly.setAttribute('points', hexPoints(pt.x, pt.y, HEX_SIZE + 3.5));
+            poly.setAttribute('fill', mk.dashed ? 'rgba(251, 191, 36, 0.08)' : 'rgba(251, 191, 36, 0.18)');
+            poly.setAttribute('stroke', '#fbbf24');
+            poly.setAttribute('stroke-width', mk.dashed ? '2' : '3');
+            if (mk.dashed) poly.setAttribute('stroke-dasharray', '6 4');
+            layerLast.appendChild(poly);
+          }
+        }
+
+        // 2. 繪製所有棋盤上的六角棋子
+        for (const [key, st] of state.board.entries()) {
+          const pos = Engine.parseKey(key);
+          const pt = hexToPixel(pos.q, pos.r);
+          const tp = st[st.length - 1];
+          const isSelected = state.selectedBoardKey === key;
+          const isTarget = state.legalTargets.includes(key);
+
+          const g = document.createElementNS(svgNS, 'g');
+          g.setAttribute('class', 'hex-tile hex-clickable');
+          g.setAttribute('transform', `translate(${pt.x}, ${pt.y})`);
+
+          // 疊壓立體層次陰影
+          if (st.length > 1) {
+            const under = document.createElementNS(svgNS, 'polygon');
+            under.setAttribute('points', hexPoints(0, 5.5, HEX_SIZE - 2));
+            under.setAttribute('fill', st[st.length - 2].player === 'W' ? '#cfc6b6' : '#0f172a');
+            under.setAttribute('stroke', '#475569');
+            under.setAttribute('stroke-width', '1.5');
+            g.appendChild(under);
+          }
+
+          // 主棋子六角形
+          const poly = document.createElementNS(svgNS, 'polygon');
+          poly.setAttribute('class', 'hex-poly');
+          poly.setAttribute('points', hexPoints(0, 0, HEX_SIZE - 2));
+          poly.setAttribute('filter', 'url(#piece-shadow)');
+
+          if (tp.player === 'W') {
+            poly.setAttribute('fill', '#faf6ed');
+            poly.setAttribute('stroke', isSelected ? '#f59e0b' : '#b4a792');
+          } else {
+            poly.setAttribute('fill', '#1e293b');
+            poly.setAttribute('stroke', isSelected ? '#fbbf24' : '#64748b');
+          }
+          poly.setAttribute('stroke-width', isSelected ? '4' : '2.5');
+          g.appendChild(poly);
+
+          // 昆蟲 SVG 圖示
+          const iconG = document.createElementNS(svgNS, 'g');
+          iconG.setAttribute('transform', 'translate(0, -5) scale(0.95)');
+          const strokeCol = tp.player === 'W' ? '#1e293b' : '#fbbf24';
+          const fillCol = tp.player === 'W' ? '#e7dfd0' : '#334155';
+          iconG.innerHTML = getInsectSVG(tp.type, strokeCol, fillCol);
+          g.appendChild(iconG);
+
+          // 繁體中文名稱
+          const txt = document.createElementNS(svgNS, 'text');
+          txt.setAttribute('x', '0');
+          txt.setAttribute('y', '24');
+          txt.setAttribute('text-anchor', 'middle');
+          txt.setAttribute('font-size', '11');
+          txt.setAttribute('font-weight', '700');
+          txt.setAttribute('fill', tp.player === 'W' ? '#334155' : '#f1f5f9');
+          txt.textContent = Engine.PIECE_INFO[tp.type].name;
+          g.appendChild(txt);
+
+          // 疊壓層數徽章（×2、×3）
+          if (st.length > 1) {
+            const badgeG = document.createElementNS(svgNS, 'g');
+            badgeG.setAttribute('transform', 'translate(22, -22)');
+            const circle = document.createElementNS(svgNS, 'circle');
+            circle.setAttribute('r', '11');
+            circle.setAttribute('fill', '#f59e0b');
+            circle.setAttribute('stroke', '#0f172a');
+            circle.setAttribute('stroke-width', '2');
+            const bTxt = document.createElementNS(svgNS, 'text');
+            bTxt.setAttribute('y', '4');
+            bTxt.setAttribute('text-anchor', 'middle');
+            bTxt.setAttribute('font-size', '10');
+            bTxt.setAttribute('font-weight', '900');
+            bTxt.setAttribute('fill', '#0f172a');
+            bTxt.textContent = `×${st.length}`;
+            badgeG.appendChild(circle);
+            badgeG.appendChild(bTxt);
+            g.appendChild(badgeG);
+          }
+
+          // 若此格也是甲蟲可爬上的合法目標，疊加高亮外框
+          if (isTarget) {
+            const ring = document.createElementNS(svgNS, 'polygon');
+            ring.setAttribute('class', 'target-hex');
+            ring.setAttribute('points', hexPoints(0, 0, HEX_SIZE - 2));
+            ring.setAttribute('fill', '#10b981');
+            ring.setAttribute('stroke', '#34d399');
+            ring.setAttribute('stroke-width', '3.5');
+            g.appendChild(ring);
+          }
+
+          g.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (movedDuringDrag) return;
+            onBoardPieceClick(key);
+          });
+          g.addEventListener('mouseenter', () => {
+            if (st.length > 1) showStackInspector(key);
+          });
+
+          layerPieces.appendChild(g);
+        }
+
+        // 3. 繪製空白的合法目標格（生棋藍光／移動綠光）
+        for (const tKey of state.legalTargets) {
+          if (state.board.has(tKey)) continue;
+          const pos = Engine.parseKey(tKey);
+          const pt = hexToPixel(pos.q, pos.r);
+
+          const poly = document.createElementNS(svgNS, 'polygon');
+          poly.setAttribute('class', 'target-hex');
+          poly.setAttribute('points', hexPoints(pt.x, pt.y, HEX_SIZE - 3));
+          poly.setAttribute('fill', state.selectedHandType ? '#38bdf8' : '#10b981');
+          poly.setAttribute('stroke', state.selectedHandType ? '#7dd3fc' : '#34d399');
+          poly.setAttribute('stroke-width', '2.5');
+          poly.setAttribute('filter', 'url(#glow-target)');
+
+          poly.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (movedDuringDrag) return;
+            onTargetClick(tKey);
+          });
+          layerTargets.appendChild(poly);
+        }
+      }
+
+      /* =========================================================
+         無限六角畫布平移（滑鼠／觸控）與縮放控制
+         ========================================================= */
+      const cam = { x: 0, y: 0, scale: 1 };
+      let isDragging = false;
+      let movedDuringDrag = false;
+      let dragStart = { x: 0, y: 0 };
+
+      function applyCamera() {
+        document.getElementById('viewport').setAttribute(
+          'transform',
+          `translate(${cam.x}, ${cam.y}) scale(${cam.scale})`
+        );
+      }
+
+      function resetCamera() {
+        const rect = document.getElementById('board-container').getBoundingClientRect();
+        if (state.board.size === 0) {
+          cam.x = rect.width / 2;
+          cam.y = rect.height / 2;
+          cam.scale = rect.width < 640 ? 0.84 : 1;
+        } else {
+          let sumX = 0;
+          let sumY = 0;
+          for (const k of state.board.keys()) {
+            const pos = Engine.parseKey(k);
+            const pt = hexToPixel(pos.q, pos.r);
+            sumX += pt.x;
+            sumY += pt.y;
+          }
+          const cx = sumX / state.board.size;
+          const cy = sumY / state.board.size;
+          cam.x = rect.width / 2 - cx * cam.scale;
+          cam.y = rect.height / 2 - cy * cam.scale;
+        }
+        applyCamera();
+      }
+
+      const boardEl = document.getElementById('board-container');
+
+      boardEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        isDragging = true;
+        movedDuringDrag = false;
+        dragStart = { x: e.clientX - cam.x, y: e.clientY - cam.y };
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const nx = e.clientX - dragStart.x;
+        const ny = e.clientY - dragStart.y;
+        if (Math.hypot(nx - cam.x, ny - cam.y) > 4) movedDuringDrag = true;
+        cam.x = nx;
+        cam.y = ny;
+        applyCamera();
+      });
+
+      window.addEventListener('pointerup', () => {
+        isDragging = false;
+        setTimeout(() => { movedDuringDrag = false; }, 30);
+      });
+
+      boardEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        zoomAt(factor, e.clientX, e.clientY);
+      }, { passive: false });
+
+      function zoomAt(factor, clientX, clientY) {
+        const rect = boardEl.getBoundingClientRect();
+        const mx = clientX - rect.left;
+        const my = clientY - rect.top;
+        const newScale = Math.min(2.2, Math.max(0.4, cam.scale * factor));
+        const ratio = newScale / cam.scale;
+        cam.x = mx - (mx - cam.x) * ratio;
+        cam.y = my - (my - cam.y) * ratio;
+        cam.scale = newScale;
+        applyCamera();
+      }
+
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        const r = boardEl.getBoundingClientRect();
+        zoomAt(1.2, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        const r = boardEl.getBoundingClientRect();
+        zoomAt(0.82, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      document.getElementById('btn-center').addEventListener('click', resetCamera);
+
+      boardEl.addEventListener('click', () => {
+        if (movedDuringDrag) return;
+        if (state.selectedHandType || state.selectedBoardKey) {
+          clearSelection();
+          renderBoard();
+          renderHands();
+        }
+        document.getElementById('stack-inspector').classList.add('hidden');
+      });
+
+      /* =========================================================
+         主選單、悔棋、重開與規則視窗事件綁定
+         ========================================================= */
+      let tempMode = 'pve';
+      let tempDiff = 'medium';
+      let tempSide = 'W';
+
+      function refreshMenuStyles() {
+        const pveBtn = document.getElementById('opt-pve');
+        const pvpBtn = document.getElementById('opt-pvp');
+        const activeCls = 'border-2 border-amber-400 bg-amber-500/15 text-amber-200';
+        const idleCls = 'border-2 border-slate-700 bg-slate-800/60 text-slate-300';
+
+        pveBtn.className = `px-4 py-3 rounded-xl font-bold text-sm transition text-center ${tempMode === 'pve' ? activeCls : idleCls}`;
+        pvpBtn.className = `px-4 py-3 rounded-xl font-bold text-sm transition text-center ${tempMode === 'pvp' ? activeCls : idleCls}`;
+        document.getElementById('pve-settings').classList.toggle('hidden', tempMode !== 'pve');
+
+        document.querySelectorAll('.diff-opt').forEach(btn => {
+          const act = btn.dataset.diff === tempDiff;
+          btn.className = `diff-opt py-2.5 px-2 rounded-xl text-xs font-bold transition ${act ? activeCls : 'border border-slate-700 bg-slate-800/60 text-slate-300'}`;
+        });
+
+        document.querySelectorAll('.side-opt').forEach(btn => {
+          const act = btn.dataset.side === tempSide;
+          btn.className = `side-opt py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${act ? activeCls : 'border border-slate-700 bg-slate-800/60 text-slate-300'}`;
+        });
+      }
+
+      document.getElementById('opt-pve').addEventListener('click', () => { tempMode = 'pve'; refreshMenuStyles(); });
+      document.getElementById('opt-pvp').addEventListener('click', () => { tempMode = 'pvp'; refreshMenuStyles(); });
+      document.querySelectorAll('.diff-opt').forEach(btn => {
+        btn.addEventListener('click', () => { tempDiff = btn.dataset.diff; refreshMenuStyles(); });
+      });
+      document.querySelectorAll('.side-opt').forEach(btn => {
+        btn.addEventListener('click', () => { tempSide = btn.dataset.side; refreshMenuStyles(); });
+      });
+
+      document.getElementById('btn-start-game').addEventListener('click', () => {
+        state.mode = tempMode;
+        state.difficulty = tempDiff;
+        state.playerSide = tempSide;
+        state.tournamentRule = document.getElementById('chk-tournament').checked;
+        document.getElementById('menu-modal').classList.add('hidden');
+        document.getElementById('btn-close-menu').classList.remove('hidden');
+        startNewGame();
+      });
+
+      document.getElementById('btn-menu').addEventListener('click', () => {
+        tempMode = state.mode;
+        tempDiff = state.difficulty;
+        tempSide = state.playerSide;
+        document.getElementById('chk-tournament').checked = state.tournamentRule;
+        refreshMenuStyles();
+        document.getElementById('menu-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('btn-close-menu').addEventListener('click', () => {
+        document.getElementById('menu-modal').classList.add('hidden');
+      });
+
+      document.getElementById('btn-restart').addEventListener('click', startNewGame);
+      document.getElementById('btn-go-restart').addEventListener('click', startNewGame);
+      document.getElementById('btn-go-review').addEventListener('click', () => {
+        document.getElementById('gameover-modal').classList.add('hidden');
+      });
+
+      document.getElementById('btn-rules').addEventListener('click', () => {
+        document.getElementById('rules-modal').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-rules').addEventListener('click', () => {
+        document.getElementById('rules-modal').classList.add('hidden');
+      });
+
+      document.getElementById('btn-pass').addEventListener('click', () => {
+        if (state.aiBusy || state.gameOver) return;
+        executeMove({ kind: 'pass', player: state.turn });
+      });
+
+      // 悔棋（支援在 AI 思考中即時中斷並回退至玩家回合）
+      document.getElementById('btn-undo').addEventListener('click', () => {
+        if (state.history.length === 0) return;
+        const wasAIBusy = state.aiBusy;
+        cancelPendingAI();
+
+        if (state.mode === 'pve') {
+          if (wasAIBusy || state.turn !== state.playerSide) {
+            // AI 尚未落子或正在思考：退回 1 步回到玩家回合
+            restoreSnapshot(state.history.pop());
+          } else if (state.history.length >= 2) {
+            // 已輪到玩家：一次退回 AI 與玩家各 1 步
+            state.history.pop();
+            restoreSnapshot(state.history.pop());
+          } else {
+            restoreSnapshot(state.history.pop());
+          }
+        } else {
+          restoreSnapshot(state.history.pop());
+        }
+
+        document.getElementById('gameover-modal').classList.add('hidden');
+        updateUI();
+        checkTurnStart();
+        showToast('已悔棋');
+      });
+
+      window.addEventListener('resize', resetCamera);
+
+      // 初始化選單與畫布
+      refreshMenuStyles();
+      resetCamera();
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
