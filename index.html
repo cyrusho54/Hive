@@ -613,6 +613,186 @@
       display: none;
     }
 
+    @media (max-height: 700px) {
+      #fab-bar > .fab-btn + .fab-btn {
+        margin-top: 5px;
+      }
+      .fab-btn {
+        width: 36px;
+        height: 36px;
+        font-size: 15px;
+      }
+    }
+
+    /* 背景音樂迷你控制面板（多曲目切換、循環模式與音量） */
+    #bgm-panel {
+      position: absolute;
+      right: calc(var(--safe-right) + 56px);
+      top: 50%;
+      transform: translateY(-50%) translateX(8px);
+      z-index: 24;
+      width: min(256px, calc(100% - 76px));
+      max-height: calc(100% - 28px);
+      padding: 11px 12px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.97);
+      border: 1.5px solid rgba(245, 185, 66, 0.55);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+      touch-action: auto;
+    }
+    #bgm-panel.show {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(-50%) translateX(0);
+    }
+    .bgm-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .bgm-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .bgm-now-box {
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .bgm-now-name {
+      font-size: 12px;
+      font-weight: 800;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bgm-controls {
+      display: grid;
+      grid-template-columns: 34px 1fr 34px 34px;
+      gap: 5px;
+      align-items: center;
+    }
+    .bgm-ctrl-btn {
+      height: 32px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 23, 42, 0.85);
+      color: #f1f5f9;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0 6px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .bgm-ctrl-btn:active:not(:disabled) {
+      transform: scale(0.94);
+    }
+    .bgm-ctrl-btn:disabled {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+    .bgm-ctrl-btn.primary-on {
+      border-color: var(--gold);
+      background: rgba(245, 185, 66, 0.22);
+      color: #fef08a;
+    }
+    .bgm-vol-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+    .bgm-vol-slider {
+      flex: 1;
+      accent-color: var(--gold);
+      height: 4px;
+      cursor: pointer;
+      touch-action: pan-x;
+    }
+    .bgm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 148px;
+      overflow-y: auto;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      padding-right: 2px;
+    }
+    .bgm-track-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(30, 41, 59, 0.56);
+      color: #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      width: 100%;
+    }
+    .bgm-track-item.active {
+      border-color: var(--gold);
+      background: rgba(245, 185, 66, 0.18);
+      color: #fef08a;
+    }
+    .bgm-track-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .bgm-empty-hint {
+      font-size: 11px;
+      line-height: 1.48;
+      color: #94a3b8;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: rgba(30, 41, 59, 0.5);
+      border: 1px dashed rgba(148, 163, 184, 0.3);
+    }
+    .bgm-local-btn {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 9px;
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      background: rgba(14, 165, 233, 0.15);
+      color: #bae6fd;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+    }
+    .bgm-local-btn:active {
+      transform: scale(0.97);
+    }
+
     /* 鼠婦／蚊子搬運提示條 */
     #action-banner {
       position: absolute;
@@ -1416,6 +1596,7 @@
         <button id="fab-undo" class="fab-btn" title="悔棋／請求悔棋" aria-label="悔棋" disabled>↩</button>
         <button id="fab-flip" class="fab-btn active" title="180° 面對面翻轉" aria-label="面對面翻轉">⇅</button>
         <button id="fab-sound" class="fab-btn active" title="落子音效開關" aria-label="音效開關">🔊</button>
+        <button id="fab-bgm" class="fab-btn active" title="背景音樂與曲目切換" aria-label="背景音樂">🎵</button>
         <button id="fab-anim" class="fab-btn active" title="棋步過渡動畫開關" aria-label="動畫開關">✨</button>
         <button id="fab-surrender" class="fab-btn danger hidden" title="投降" aria-label="投降">🏳</button>
         <button id="fab-menu" class="fab-btn" title="主選單與設定" aria-label="主選單">⚙</button>
@@ -1463,6 +1644,31 @@
 
       <!-- 浮動 Toast -->
       <div id="toast"></div>
+
+      <!-- 背景音樂迷你控制面板 -->
+      <div id="bgm-panel" role="dialog" aria-label="背景音樂控制面板">
+        <div class="bgm-head">
+          <div class="bgm-title"><span>🎵</span><span>背景音樂</span></div>
+          <button id="bgm-close-btn" class="stack-close" type="button" aria-label="關閉音樂面板">✕</button>
+        </div>
+        <div class="bgm-now-box">
+          <div id="bgm-now-name" class="bgm-now-name">正在偵測曲目...</div>
+          <div class="bgm-controls">
+            <button id="bgm-prev-btn" class="bgm-ctrl-btn" type="button" title="上一首" aria-label="上一首">⏮</button>
+            <button id="bgm-toggle-btn" class="bgm-ctrl-btn primary-on" type="button">播放中</button>
+            <button id="bgm-next-btn" class="bgm-ctrl-btn" type="button" title="下一首" aria-label="下一首">⏭</button>
+            <button id="bgm-loop-btn" class="bgm-ctrl-btn" type="button" title="切換循環模式" aria-label="循環模式">🔁</button>
+          </div>
+          <div class="bgm-vol-row">
+            <span>音量</span>
+            <input id="bgm-vol-slider" class="bgm-vol-slider" type="range" min="0" max="100" value="35" aria-label="背景音樂音量" />
+            <span id="bgm-vol-val" style="min-width:28px; text-align:right; font-variant-numeric:tabular-nums;">35%</span>
+          </div>
+        </div>
+        <div id="bgm-list" class="bgm-list"></div>
+        <button id="bgm-local-btn" class="bgm-local-btn" type="button">📂 選取本機音檔試播</button>
+        <input id="bgm-file-input" type="file" accept="audio/*" multiple style="display:none;" />
+      </div>
     </main>
 
     <!-- =========================================================
@@ -1840,6 +2046,339 @@
           }
         } catch (e) {}
       }
+
+      /* =========================================================
+         2.5 多曲目背景音樂引擎（自動偵測 GitHub 音檔 + 記憶關閉偏好）
+         ========================================================= */
+      const BGM_KEYS = {
+        enabled: 'hive_bgm_enabled',
+        volume: 'hive_bgm_volume',
+        loop: 'hive_bgm_loop',
+        track: 'hive_bgm_track'
+      };
+
+      function readStorageSafe(key, fallback) {
+        try {
+          const v = localStorage.getItem(key);
+          return v === null ? fallback : v;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function writeStorageSafe(key, val) {
+        try { localStorage.setItem(key, String(val)); } catch (e) {}
+      }
+
+      const bgmAudio = new Audio();
+      bgmAudio.preload = 'auto';
+
+      const bgm = {
+        // 預設開啟；若玩家曾主動關閉，後續對局與重開皆保持關閉
+        enabled: readStorageSafe(BGM_KEYS.enabled, 'true') !== 'false',
+        volume: Math.min(1, Math.max(0, parseFloat(readStorageSafe(BGM_KEYS.volume, '0.35')) || 0.35)),
+        loopMode: readStorageSafe(BGM_KEYS.loop, 'list') === 'single' ? 'single' : 'list',
+        savedTrackFile: readStorageSafe(BGM_KEYS.track, ''),
+        tracks: [],
+        currentIdx: 0,
+        isPlaying: false,
+        startingPlay: false,
+        pausedByHidden: false,
+        userInteracted: false,
+        probed: false,
+        panelOpen: false
+      };
+      bgmAudio.volume = bgm.volume;
+
+      async function probeAudioExists(url) {
+        try {
+          const res = await fetch(url, { method: 'HEAD', cache: 'no-cache' });
+          if (!res.ok) return false;
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          // 排除 SPA 或 Service Worker 回傳 HTML 的誤判
+          if (ct.includes('text/html')) return false;
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      async function discoverBgmTracks() {
+        const found = [];
+        const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+
+        if (isHttp) {
+          // 1. 優先讀取自訂播放清單 ./bgm.json（可自訂中文歌名與任意檔名）
+          try {
+            const res = await fetch('./bgm.json', { cache: 'no-cache' });
+            const ct = (res.headers.get('content-type') || '').toLowerCase();
+            if (res.ok && !ct.includes('text/html')) {
+              const list = await res.json();
+              if (Array.isArray(list)) {
+                for (let i = 0; i < list.length; i++) {
+                  const item = list[i];
+                  if (typeof item === 'string' && item.trim()) {
+                    const clean = item.trim();
+                    const base = clean.split('/').pop().replace(/\.[^.]+$/, '');
+                    found.push({ title: base || `曲目 ${found.length + 1}`, file: clean });
+                  } else if (item && typeof item.file === 'string' && item.file.trim()) {
+                    found.push({
+                      title: String(item.title || `曲目 ${found.length + 1}`),
+                      file: item.file.trim()
+                    });
+                  }
+                }
+              }
+            }
+          } catch (e) {}
+
+          // 2. 若未建立 bgm.json，自動依序偵測 bgm.mp3 與 bgm1.mp3 ~ bgm20.mp3
+          if (found.length === 0) {
+            const hasBase = await probeAudioExists('./bgm.mp3');
+            if (hasBase) found.push({ title: '背景音樂 1', file: './bgm.mp3' });
+
+            const has1 = await probeAudioExists('./bgm1.mp3');
+            if (has1) found.push({ title: `背景音樂 ${found.length + 1}`, file: './bgm1.mp3' });
+
+            // 支援 bgm1.mp3, bgm2.mp3... 以及 bgm.mp3 + bgm2.mp3... 兩種命名
+            if (hasBase || has1) {
+              for (let i = 2; i <= 20; i++) {
+                const path = `./bgm${i}.mp3`;
+                if (await probeAudioExists(path)) {
+                  found.push({ title: `背景音樂 ${found.length + 1}`, file: path });
+                } else {
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        // 保留使用者透過「本機試播」已載入的曲目
+        const localOnly = bgm.tracks.filter(t => t.isLocal);
+        bgm.tracks = found.concat(localOnly);
+        bgm.probed = true;
+
+        if (bgm.tracks.length > 0) {
+          const savedIdx = bgm.tracks.findIndex(t => t.file === bgm.savedTrackFile);
+          bgm.currentIdx = savedIdx >= 0 ? savedIdx : 0;
+        } else {
+          bgm.currentIdx = 0;
+        }
+
+        renderBgmUI();
+        if (bgm.enabled && bgm.userInteracted && bgm.tracks.length > 0 && !bgm.isPlaying) {
+          bgmPlayCurrent(true);
+        }
+      }
+
+      function bgmPlayCurrent(isAuto) {
+        if (!bgm.tracks.length) {
+          if (!isAuto) showToast('尚未偵測到音樂檔，請上傳 bgm1.mp3 或選取本機音檔');
+          return;
+        }
+        if (bgm.startingPlay && isAuto) return;
+
+        const track = bgm.tracks[bgm.currentIdx];
+        if (!track) return;
+
+        if (bgmAudio.dataset.trackFile !== track.file) {
+          bgmAudio.src = track.file;
+          bgmAudio.dataset.trackFile = track.file;
+        }
+        bgmAudio.volume = bgm.volume;
+        bgm.startingPlay = true;
+
+        try {
+          const playPromise = bgmAudio.play();
+          if (playPromise && typeof playPromise.then === 'function') {
+            playPromise.then(() => {
+              bgm.startingPlay = false;
+              bgm.isPlaying = true;
+              bgm.pausedByHidden = false;
+              renderBgmUI();
+            }).catch((err) => {
+              bgm.startingPlay = false;
+              bgm.isPlaying = false;
+              renderBgmUI();
+              if (!isAuto && err && err.name !== 'AbortError') {
+                showToast('無法播放此音檔，請確認檔案格式為 MP3 或 M4A');
+              }
+            });
+          } else {
+            bgm.startingPlay = false;
+            bgm.isPlaying = true;
+            renderBgmUI();
+          }
+        } catch (e) {
+          bgm.startingPlay = false;
+          bgm.isPlaying = false;
+          renderBgmUI();
+        }
+      }
+
+      function setBgmEnabled(nextEnabled, fromUser) {
+        bgm.enabled = Boolean(nextEnabled);
+        writeStorageSafe(BGM_KEYS.enabled, bgm.enabled ? 'true' : 'false');
+        if (bgm.enabled) {
+          bgm.userInteracted = true;
+          if (bgm.tracks.length > 0) {
+            bgmPlayCurrent(false);
+            if (fromUser) showToast(`已開啟背景音樂：${bgm.tracks[bgm.currentIdx].title}`);
+          } else if (fromUser) {
+            showToast('背景音樂已啟用（尚未偵測到曲目，請上傳 bgm1.mp3 或本機試播）');
+          }
+        } else {
+          bgm.pausedByHidden = false;
+          bgm.startingPlay = false;
+          try { bgmAudio.pause(); } catch (e) {}
+          bgm.isPlaying = false;
+          if (fromUser) showToast('已關閉背景音樂（下次開啟不會自動播放）');
+        }
+        renderBgmUI();
+      }
+
+      function bgmSelectTrack(idx, autoEnable) {
+        if (!bgm.tracks.length) return;
+        const safeIdx = ((idx % bgm.tracks.length) + bgm.tracks.length) % bgm.tracks.length;
+        bgm.currentIdx = safeIdx;
+        const chosen = bgm.tracks[safeIdx];
+        if (!chosen.isLocal) {
+          bgm.savedTrackFile = chosen.file;
+          writeStorageSafe(BGM_KEYS.track, chosen.file);
+        }
+        bgmAudio.currentTime = 0;
+        if (autoEnable && !bgm.enabled) {
+          bgm.enabled = true;
+          writeStorageSafe(BGM_KEYS.enabled, 'true');
+        }
+        if (bgm.enabled) {
+          bgm.userInteracted = true;
+          bgmPlayCurrent(false);
+        } else {
+          bgmAudio.src = chosen.file;
+          bgmAudio.dataset.trackFile = chosen.file;
+        }
+        renderBgmUI();
+      }
+
+      function tryAutoStartBgm() {
+        bgm.userInteracted = true;
+        if (!bgm.enabled || bgm.isPlaying || bgm.startingPlay || bgm.pausedByHidden) return;
+        if (bgm.tracks.length === 0) return;
+        bgmPlayCurrent(true);
+      }
+
+      function toggleBgmPanel(forceOpen) {
+        bgm.panelOpen = typeof forceOpen === 'boolean' ? forceOpen : !bgm.panelOpen;
+        const panel = document.getElementById('bgm-panel');
+        if (panel) panel.classList.toggle('show', bgm.panelOpen);
+        if (bgm.panelOpen) renderBgmUI();
+      }
+
+      function renderBgmUI() {
+        const fabBtn = document.getElementById('fab-bgm');
+        if (fabBtn) {
+          fabBtn.classList.toggle('active', bgm.enabled);
+          fabBtn.style.opacity = bgm.enabled ? '1' : '0.62';
+          fabBtn.textContent = bgm.enabled ? '🎵' : '🎶';
+          fabBtn.title = bgm.enabled ? '背景音樂：開啟中（點擊切換曲目）' : '背景音樂：已關閉（點擊開啟）';
+        }
+
+        const nowEl = document.getElementById('bgm-now-name');
+        const toggleBtn = document.getElementById('bgm-toggle-btn');
+        const prevBtn = document.getElementById('bgm-prev-btn');
+        const nextBtn = document.getElementById('bgm-next-btn');
+        const loopBtn = document.getElementById('bgm-loop-btn');
+        const volSlider = document.getElementById('bgm-vol-slider');
+        const volVal = document.getElementById('bgm-vol-val');
+        const listEl = document.getElementById('bgm-list');
+        if (!nowEl || !listEl) return;
+
+        const hasTracks = bgm.tracks.length > 0;
+        if (!bgm.probed && !hasTracks) {
+          nowEl.textContent = '正在偵測曲目...';
+        } else if (!hasTracks) {
+          nowEl.textContent = '尚未偵測到背景音樂檔';
+        } else {
+          const cur = bgm.tracks[bgm.currentIdx];
+          const statusTag = !bgm.enabled ? '（已關閉）' : (bgm.isPlaying ? '▶ ' : '⏸ ');
+          nowEl.textContent = `${statusTag}${cur.title}`;
+        }
+
+        toggleBtn.classList.toggle('primary-on', bgm.enabled);
+        toggleBtn.textContent = bgm.enabled ? (bgm.isPlaying ? '⏸ 關閉音樂' : '▶ 開啟播放') : '▶ 開啟音樂';
+        prevBtn.disabled = bgm.tracks.length <= 1;
+        nextBtn.disabled = bgm.tracks.length <= 1;
+        loopBtn.textContent = bgm.loopMode === 'single' ? '🔂' : '🔁';
+        loopBtn.title = bgm.loopMode === 'single' ? '單曲循環（點擊切為列表循環）' : '列表循環（點擊切為單曲循環）';
+        loopBtn.classList.toggle('primary-on', bgm.loopMode === 'single');
+
+        const volPct = Math.round(bgm.volume * 100);
+        if (volSlider && Number(volSlider.value) !== volPct) volSlider.value = String(volPct);
+        if (volVal) volVal.textContent = `${volPct}%`;
+
+        listEl.innerHTML = '';
+        if (!hasTracks) {
+          const hint = document.createElement('div');
+          hint.className = 'bgm-empty-hint';
+          hint.textContent = '將音檔命名為 bgm1.mp3、bgm2.mp3... 上傳至 GitHub 專案根目錄即自動出現；或點下方按鈕先用本機檔案試聽。';
+          listEl.appendChild(hint);
+        } else {
+          bgm.tracks.forEach((tr, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'bgm-track-item' + (idx === bgm.currentIdx ? ' active' : '');
+            const left = document.createElement('span');
+            left.className = 'bgm-track-title';
+            left.textContent = `${idx + 1}. ${tr.title}`;
+            const right = document.createElement('span');
+            right.style.flexShrink = '0';
+            right.textContent = idx === bgm.currentIdx ? (bgm.enabled && bgm.isPlaying ? '♪' : '●') : '';
+            btn.appendChild(left);
+            btn.appendChild(right);
+            btn.addEventListener('click', () => bgmSelectTrack(idx, true));
+            listEl.appendChild(btn);
+          });
+        }
+      }
+
+      bgmAudio.addEventListener('ended', () => {
+        if (!bgm.enabled || bgm.tracks.length === 0) return;
+        if (bgm.loopMode === 'single' || bgm.tracks.length === 1) {
+          bgmAudio.currentTime = 0;
+          bgmPlayCurrent(true);
+        } else {
+          bgmSelectTrack(bgm.currentIdx + 1, false);
+        }
+      });
+
+      bgmAudio.addEventListener('pause', () => {
+        if (!bgm.pausedByHidden) {
+          bgm.isPlaying = false;
+          renderBgmUI();
+        }
+      });
+
+      bgmAudio.addEventListener('play', () => {
+        bgm.isPlaying = true;
+        renderBgmUI();
+      });
+
+      // iPhone 切去別的 App 或鎖屏時自動暫停，切回遊戲自動接續
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          if (bgm.isPlaying && !bgmAudio.paused) {
+            bgm.pausedByHidden = true;
+            try { bgmAudio.pause(); } catch (e) {}
+          }
+        } else if (document.visibilityState === 'visible') {
+          if (bgm.pausedByHidden && bgm.enabled && bgm.tracks.length > 0) {
+            bgm.pausedByHidden = false;
+            bgmPlayCurrent(true);
+          }
+        }
+      });
 
       /* =========================================================
          3. 基礎常數、六角軸向座標與 8 種昆蟲向量圖示
@@ -4762,7 +5301,7 @@
 
       function isStageOverlayTarget(target) {
         return target && target.closest &&
-          Boolean(target.closest('#fab-bar, #top-left-bar, #action-banner, #stack-card, #pass-banner, #pause-overlay'));
+          Boolean(target.closest('#fab-bar, #top-left-bar, #action-banner, #stack-card, #bgm-panel, #pass-banner, #pause-overlay'));
       }
 
       stageEl.addEventListener('pointerdown', (e) => {
@@ -4839,6 +5378,7 @@
           renderBoard();
         }
         hidePieceInfoCard();
+        if (bgm.panelOpen) toggleBgmPanel(false);
       });
 
       document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
@@ -4972,10 +5512,12 @@
       document.getElementById('chk-flip').addEventListener('change', (e) => { draft.tabletopFlip = e.target.checked; });
 
       document.getElementById('btn-primary-start').addEventListener('click', () => {
+        tryAutoStartBgm();
         if (draft.tab === 'online') createOnlineRoom(draft.hostSide);
         else { closeModal('menu-modal'); startOfflineMatch(); }
       });
       document.getElementById('btn-join-room').addEventListener('click', () => {
+        tryAutoStartBgm();
         joinOnlineRoom(document.getElementById('input-room-code').value);
       });
       document.getElementById('btn-close-menu').addEventListener('click', () => closeModal('menu-modal'));
@@ -5052,53 +5594,103 @@
         showToast(soundEnabled ? '已開啟落子音效' : '已關閉落子音效');
       });
 
+      // 背景音樂獨立按鈕與迷你控制面板互動
+      document.getElementById('fab-bgm').addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleBgmPanel();
+      });
+      document.getElementById('bgm-close-btn').addEventListener('click', () => toggleBgmPanel(false));
+      document.getElementById('bgm-toggle-btn').addEventListener('click', () => {
+        if (bgm.enabled && !bgm.isPlaying && bgm.tracks.length > 0) {
+          bgm.userInteracted = true;
+          bgmPlayCurrent(false);
+        } else {
+          setBgmEnabled(!bgm.enabled, true);
+        }
+      });
+      document.getElementById('bgm-prev-btn').addEventListener('click', () => bgmSelectTrack(bgm.currentIdx - 1, true));
+      document.getElementById('bgm-next-btn').addEventListener('click', () => bgmSelectTrack(bgm.currentIdx + 1, true));
+      document.getElementById('bgm-loop-btn').addEventListener('click', () => {
+        bgm.loopMode = bgm.loopMode === 'list' ? 'single' : 'list';
+        writeStorageSafe(BGM_KEYS.loop, bgm.loopMode);
+        renderBgmUI();
+        showToast(bgm.loopMode === 'single' ? '已切換為：單曲循環' : '已切換為：列表順序循環');
+      });
+      document.getElementById('bgm-vol-slider').addEventListener('input', (e) => {
+        const pct = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+        bgm.volume = pct / 100;
+        bgmAudio.volume = bgm.volume;
+        writeStorageSafe(BGM_KEYS.volume, bgm.volume.toFixed(2));
+        document.getElementById('bgm-vol-val').textContent = `${pct}%`;
+      });
+      document.getElementById('bgm-local-btn').addEventListener('click', () => {
+        document.getElementById('bgm-file-input').click();
+      });
+      document.getElementById('bgm-file-input').addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        const firstNewIdx = bgm.tracks.length;
+        for (const f of files) {
+          const url = URL.createObjectURL(f);
+          const cleanName = f.name.replace(/\.[^.]+$/, '') || f.name;
+          bgm.tracks.push({ title: cleanName, file: url, isLocal: true });
+        }
+        e.target.value = '';
+        bgmSelectTrack(firstNewIdx, true);
+        showToast(`已加入 ${files.length} 首本機曲目並開始播放`);
+      });
+
+      // iOS Safari 首次互動自動解鎖背景音樂（若玩家未曾手動關閉）
+      document.addEventListener('pointerdown', tryAutoStartBgm, { passive: true });
+      document.addEventListener('click', tryAutoStartBgm, { passive: true });
+
       document.getElementById('fab-anim').addEventListener('click', () => {
         config.animEnabled = !config.animEnabled;
         if (!config.animEnabled) cancelActiveAnimation();
-        document.getElementById('fab-anim').classList.toggle('active', config.animEnabled);
+        const btn = document.getElementById('fab-anim');
+        btn.classList.toggle('active', config.animEnabled);
         showToast(config.animEnabled ? '已開啟棋步過渡動畫' : '已關閉棋步過渡動畫');
       });
 
       document.getElementById('fab-surrender').addEventListener('click', () => {
-        if (config.mode !== 'online' || online.role === 'spectator' || state.gameOver) return;
+        if (config.mode !== 'online' || !online.roomRef || online.status !== 'playing' || state.gameOver) return;
+        if (online.role !== 'W' && online.role !== 'B') return;
         showConfirmModal(
           '🏳️',
           '確定要投降嗎？',
-          '投降後將立即結束本局並判對手獲勝。',
-          '確認投降',
-          '繼續對局',
+          '投降後本局將立即結束並判定對手獲勝。',
+          '確定投降',
+          '繼續對戰',
           () => {
             const winner = online.role === 'W' ? 'B' : 'W';
-            const reason = `${online.role === 'W' ? '白方' : '黑方'}主動投降，對手獲勝！`;
-            online.roomRef.update({ status: 'finished', result: { winner, reason } });
+            const loserName = online.role === 'W' ? '白方' : '黑方';
+            online.roomRef.update({
+              status: 'finished',
+              result: { winner, reason: `${loserName}已主動投降，判對手獲勝！` }
+            }).catch(() => showToast('送出投降失敗，請檢查網路連線'));
           }
         );
       });
 
-      document.getElementById('fab-menu').addEventListener('click', () => {
-        draft.expansions = Object.assign({}, config.expansions);
-        draft.timeLimitSec = config.timeLimitSec;
-        draft.incrementSec = config.incrementSec;
-        draft.tournamentRule = config.tournamentRule;
-        draft.tabletopFlip = config.tabletopFlip;
-        syncMenuUI();
-        openModal('menu-modal');
-      });
-
+      document.getElementById('fab-menu').addEventListener('click', () => openModal('menu-modal'));
       document.getElementById('fab-rules').addEventListener('click', () => openModal('rules-modal'));
       document.getElementById('btn-close-rules').addEventListener('click', () => closeModal('rules-modal'));
 
       document.getElementById('btn-banner-back').addEventListener('click', () => {
         state.selectedCarryTargetKey = null;
         state.carryDropTargets = [];
-        updateActionBanner(); renderBoard();
+        updateActionBanner();
+        renderBoard();
       });
+
       document.getElementById('btn-banner-cancel').addEventListener('click', () => {
-        clearSelection(); renderHands(); renderBoard();
+        clearSelection();
+        renderHands();
+        renderBoard();
       });
-      document.getElementById('btn-close-stack').addEventListener('click', () => {
-        hidePieceInfoCard();
-      });
+
+      document.getElementById('btn-close-stack').addEventListener('click', () => hidePieceInfoCard());
+
       document.getElementById('btn-confirm-pass').addEventListener('click', () => {
         document.getElementById('pass-banner').classList.remove('show');
         commitPlayerAction({ kind: 'pass', player: state.turn });
@@ -5140,6 +5732,8 @@
       syncMenuUI();
       updateFirebaseStatusUI();
       resizeAnimCanvas();
+      renderBgmUI();
+      discoverBgmTracks();
       state.hands = { W: createInitialHand(), B: createInitialHand() };
       updateAllUI();
       resetCamera();
