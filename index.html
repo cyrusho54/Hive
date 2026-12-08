@@ -5,26 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="昆蟲棋 Hive" />
-  <meta name="theme-color" content="#0d1117" />
-  <title>昆蟲棋（Hive）iOS 雙人競技完整擴充版</title>
+  <meta name="apple-mobile-web-app-title" content="昆蟲棋" />
+  <meta name="theme-color" content="#0b0f16" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>昆蟲棋（Hive）完整擴充版：同機競技與線上連線版</title>
+
+  <!-- Firebase Compat SDK（免建置工具，支援 GitHub Pages 直接運作） -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
   <style>
     /* =========================================================
-       iOS Safari 原生競技風格變數與零依賴樣式表
+       iOS Safari PWA 與桌面雙棲暖木深石板風格變數
        ========================================================= */
     :root {
       --bg-deep: #0b0f16;
-      --bg-slate: #131924;
-      --bg-panel: rgba(17, 23, 34, 0.94);
-      --bg-walnut: rgba(84, 58, 38, 0.28);
-      --border-subtle: rgba(217, 179, 130, 0.22);
-      --border-strong: rgba(245, 190, 95, 0.55);
+      --bg-panel: rgba(16, 22, 33, 0.94);
+      --border-subtle: rgba(217, 179, 130, 0.24);
       --gold: #f5b942;
-      --gold-soft: rgba(245, 185, 66, 0.16);
       --emerald: #10b981;
       --sky: #38bdf8;
       --purple: #a855f7;
-      --purple-light: #d8b4fe;
       --rose: #f43f5e;
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
@@ -44,6 +46,11 @@
       -webkit-touch-callout: none;
     }
 
+    input {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
     html, body {
       margin: 0;
       padding: 0;
@@ -58,7 +65,6 @@
       font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Hiragino Sans CNS", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
     }
 
-    /* 主直式三段容器（上方黑方 / 中央棋盤 / 下方白方） */
     #app {
       display: flex;
       flex-direction: column;
@@ -70,7 +76,7 @@
     }
 
     /* =========================================================
-       上下雙方手牌區（含安全區留白與 180° 面對面翻轉支援）
+       上下雙方手牌區（支援動態指派白/黑與同機 180° 面對面翻轉）
        ========================================================= */
     .player-tray {
       position: relative;
@@ -98,9 +104,8 @@
       border-top: 1.5px solid var(--border-subtle);
     }
 
-    /* 當前回合發光指示 */
     .player-tray.active-turn {
-      border-color: rgba(245, 185, 66, 0.85);
+      border-color: rgba(245, 185, 66, 0.88);
       box-shadow: 0 0 22px rgba(245, 185, 66, 0.22);
       background: linear-gradient(180deg, rgba(35, 29, 20, 0.95), rgba(16, 22, 33, 0.96));
     }
@@ -108,7 +113,6 @@
       background: linear-gradient(0deg, rgba(35, 29, 20, 0.95), rgba(16, 22, 33, 0.96));
     }
 
-    /* 180° 面對面桌遊翻轉僅套用於內部容器，保留實體瀏海安全區 */
     .tray-inner {
       display: flex;
       flex-direction: column;
@@ -130,7 +134,7 @@
     .player-meta {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       min-width: 0;
     }
 
@@ -149,6 +153,25 @@
       background: #0d121c;
       border: 1.5px solid var(--gold);
       box-shadow: 0 0 6px rgba(245, 185, 66, 0.35);
+    }
+
+    /* 在線／離線狀態圓點 */
+    .presence-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      display: none;
+    }
+    .presence-dot.show {
+      display: inline-block;
+    }
+    .presence-dot.online {
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.8);
+    }
+    .presence-dot.offline {
+      background: #64748b;
     }
 
     .player-name {
@@ -230,7 +253,6 @@
       color: #fb7185;
     }
 
-    /* 競技棋鐘顯示 */
     .clock-chip {
       display: inline-flex;
       align-items: center;
@@ -260,7 +282,7 @@
       display: none;
     }
 
-    /* 手牌橫列（支援順暢橫向滑動，不觸發整頁捲動） */
+    /* 手牌橫列 */
     .hand-strip {
       display: flex;
       align-items: stretch;
@@ -395,7 +417,6 @@
       cursor: pointer;
     }
 
-    /* 目標高亮動畫：生棋藍光、普通移動翠綠、鼠婦搬運亮紫 */
     @keyframes pulseHex {
       0%, 100% { fill-opacity: 0.24; stroke-opacity: 0.88; }
       50% { fill-opacity: 0.48; stroke-opacity: 1; }
@@ -414,32 +435,71 @@
       animation: pulsePurpleRing 1.15s ease-in-out infinite;
     }
 
-    /* 左上角精簡對局資訊微膠囊（回合數與版本） */
-    #board-meta-pill {
+    /* 左上對局與房號微膠囊 */
+    #top-left-bar {
       position: absolute;
       top: 10px;
       left: calc(var(--safe-left) + 10px);
-      z-index: 15;
+      z-index: 16;
       display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      max-width: calc(100% - 70px);
+    }
+
+    .meta-pill {
+      display: inline-flex;
       align-items: center;
       gap: 6px;
       padding: 5px 10px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.82);
+      background: rgba(15, 23, 42, 0.84);
       border: 1px solid rgba(217, 179, 130, 0.28);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       font-size: 11px;
       font-weight: 700;
       color: #e2e8f0;
-      pointer-events: none;
     }
-    #board-meta-pill .ver-tag {
+    .meta-pill .ver-tag {
       color: var(--gold);
       font-weight: 800;
     }
+    .meta-pill.clickable {
+      cursor: pointer;
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(14, 116, 144, 0.34);
+      color: #e0f2fe;
+    }
+    .meta-pill.clickable:active {
+      transform: scale(0.95);
+    }
 
-    /* 右側邊緣精簡浮動工具列 */
+    /* 線上模式「等待對手落子」浮動條 */
+    #wait-turn-pill {
+      position: absolute;
+      top: 46px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 16;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      font-size: 11px;
+      font-weight: 800;
+      color: #cbd5e1;
+      pointer-events: none;
+    }
+    #wait-turn-pill.show {
+      display: inline-flex;
+    }
+
+    /* 右側精簡浮動工具列 */
     #fab-bar {
       position: absolute;
       right: calc(var(--safe-right) + 10px);
@@ -448,19 +508,19 @@
       z-index: 18;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
 
     .fab-btn {
-      width: 42px;
-      height: 42px;
-      border-radius: 13px;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
       border: 1px solid rgba(217, 179, 130, 0.32);
       background: rgba(15, 23, 42, 0.84);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       color: #f1f5f9;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 700;
       display: flex;
       align-items: center;
@@ -481,8 +541,15 @@
       background: rgba(245, 185, 66, 0.24);
       color: #fde68a;
     }
+    .fab-btn.danger {
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+    }
+    .fab-btn.hidden {
+      display: none;
+    }
 
-    /* 鼠婦／蚊子搬運互動提示條（支援依回合與面對面模式自動正向朝向） */
+    /* 鼠婦／蚊子搬運提示條 */
     #action-banner {
       position: absolute;
       left: 50%;
@@ -530,7 +597,7 @@
       color: #e2e8f0;
     }
 
-    /* 強制跳過（Pass）通知條 */
+    /* 強制跳過（Pass）通知卡 */
     #pass-banner {
       position: absolute;
       left: 50%;
@@ -559,7 +626,7 @@
       transform: translate(-50%, -50%) rotate(180deg);
     }
 
-    /* 疊壓檢視浮動卡 */
+    /* 疊壓檢視卡 */
     #stack-card {
       position: absolute;
       left: calc(var(--safe-left) + 10px);
@@ -615,19 +682,19 @@
       color: var(--gold);
     }
 
-    /* 浮動 Toast 提示 */
+    /* 浮動 Toast */
     #toast {
       position: absolute;
       left: 50%;
-      top: 46px;
+      top: 52px;
       transform: translateX(-50%);
-      z-index: 30;
+      z-index: 60;
       display: none;
       max-width: calc(100% - 36px);
       padding: 8px 14px;
       border-radius: 12px;
-      background: rgba(15, 23, 42, 0.95);
-      border: 1px solid rgba(245, 185, 66, 0.5);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(245, 185, 66, 0.55);
       color: #f8fafc;
       font-size: 12px;
       font-weight: 700;
@@ -639,7 +706,6 @@
       display: block;
     }
 
-    /* 暫停遮罩 */
     #pause-overlay {
       position: absolute;
       inset: 0;
@@ -658,7 +724,7 @@
     }
 
     /* =========================================================
-       彈窗系統（開局設定 / 勝負 / 規則說明）
+       彈窗系統（主選單 / 等待對手 / 請求確認 / 勝負 / 規則）
        ========================================================= */
     .modal-backdrop {
       position: fixed;
@@ -667,8 +733,8 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: calc(var(--safe-top) + 14px) 14px calc(var(--safe-bottom) + 14px);
-      background: rgba(7, 10, 17, 0.82);
+      padding: calc(var(--safe-top) + 12px) 14px calc(var(--safe-bottom) + 12px);
+      background: rgba(7, 10, 17, 0.84);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
     }
@@ -693,13 +759,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 14px 18px;
+      padding: 14px 16px;
       background: linear-gradient(135deg, rgba(245, 185, 66, 0.16), rgba(18, 24, 36, 0.95));
       border-bottom: 1px solid rgba(148, 163, 184, 0.18);
       flex-shrink: 0;
     }
     .modal-title {
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 900;
       color: var(--gold);
       margin: 0;
@@ -719,6 +785,9 @@
       font-size: 16px;
       font-weight: 700;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .modal-body {
@@ -728,7 +797,34 @@
       -webkit-overflow-scrolling: touch;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 13px;
+    }
+
+    /* 主選單模式分頁 */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .mode-tab {
+      padding: 9px 8px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .mode-tab.active {
+      background: linear-gradient(135deg, rgba(245, 185, 66, 0.26), rgba(234, 179, 8, 0.16));
+      color: #fef3c7;
+      box-shadow: inset 0 0 0 1px rgba(245, 185, 66, 0.65);
     }
 
     .sec-label {
@@ -738,8 +834,8 @@
       font-size: 11px;
       font-weight: 800;
       color: var(--text-muted);
-      letter-spacing: 0.6px;
-      margin-bottom: 7px;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
     }
     .custom-badge {
       font-size: 10px;
@@ -750,16 +846,81 @@
       color: #e9d5ff;
     }
 
-    /* 6 大版本預設網格 */
+    /* 線上加入房間輸入列 */
+    .online-box {
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(30, 41, 59, 0.52);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .join-row {
+      display: flex;
+      gap: 8px;
+    }
+    .room-input {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1.5px solid rgba(148, 163, 184, 0.3);
+      background: rgba(9, 13, 22, 0.85);
+      color: #f8fafc;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      text-align: center;
+      outline: none;
+    }
+    .room-input:focus {
+      border-color: var(--sky);
+    }
+    .room-input::placeholder {
+      letter-spacing: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    .btn-join {
+      padding: 0 16px;
+      border-radius: 11px;
+      border: 1px solid rgba(56, 189, 248, 0.6);
+      background: rgba(14, 165, 233, 0.25);
+      color: #e0f2fe;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .btn-join:active {
+      transform: scale(0.96);
+    }
+
+    .fb-status-bar {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* 6 大版本預設 */
     .preset-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 7px;
     }
     .preset-btn {
-      position: relative;
-      padding: 9px 10px;
-      border-radius: 13px;
+      padding: 8px 10px;
+      border-radius: 12px;
       border: 1.5px solid rgba(148, 163, 184, 0.22);
       background: rgba(30, 41, 59, 0.58);
       color: #e2e8f0;
@@ -801,7 +962,6 @@
       white-space: nowrap;
     }
 
-    /* 個別擴充棋子自由開關 */
     .exp-row {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -811,14 +971,13 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
+      gap: 2px;
       padding: 8px 6px;
-      border-radius: 13px;
+      border-radius: 12px;
       border: 1.5px solid rgba(148, 163, 184, 0.22);
       background: rgba(30, 41, 59, 0.52);
       color: #cbd5e1;
       cursor: pointer;
-      transition: all 0.15s;
     }
     .exp-toggle.on {
       border-color: #c084fc;
@@ -838,7 +997,6 @@
       color: #d8b4fe;
     }
 
-    /* 棋鐘選項 */
     .chip-row {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -864,14 +1022,13 @@
       color: #fef3c7;
     }
 
-    /* 開關列表項目 */
     .switch-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 10px 12px;
-      border-radius: 13px;
+      padding: 9px 12px;
+      border-radius: 12px;
       background: rgba(30, 41, 59, 0.58);
       border: 1px solid rgba(148, 163, 184, 0.2);
     }
@@ -933,7 +1090,7 @@
       color: #141008;
       font-size: 14px;
       font-weight: 900;
-      letter-spacing: 0.6px;
+      letter-spacing: 0.5px;
       cursor: pointer;
       box-shadow: 0 8px 20px rgba(245, 185, 66, 0.28);
     }
@@ -951,11 +1108,36 @@
       font-weight: 800;
       cursor: pointer;
     }
+    .danger-cta {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 13px;
+      border: 1px solid rgba(244, 63, 94, 0.55);
+      background: rgba(244, 63, 94, 0.2);
+      color: #fecdd3;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
 
-    /* 規則文字排版 */
+    /* 等待對手卡片 */
+    .wait-room-code {
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: 6px;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1.5px dashed rgba(245, 185, 66, 0.55);
+      text-align: center;
+      width: 100%;
+    }
+
     .rules-block {
       font-size: 12px;
-      line-height: 1.68;
+      line-height: 1.66;
       color: #cbd5e1;
     }
     .rules-block h4 {
@@ -967,9 +1149,6 @@
       margin: 0 0 8px;
     }
     .rules-piece-row {
-      display: flex;
-      gap: 8px;
-      align-items: flex-start;
       padding: 7px 9px;
       border-radius: 10px;
       background: rgba(30, 41, 59, 0.55);
@@ -980,9 +1159,8 @@
       color: #fff;
     }
 
-    /* 勝負彈窗 */
-    .gameover-body {
-      padding: 22px 18px 18px;
+    .center-modal-body {
+      padding: 20px 18px 18px;
       text-align: center;
       display: flex;
       flex-direction: column;
@@ -990,12 +1168,12 @@
       gap: 10px;
     }
     .go-emoji {
-      font-size: 46px;
+      font-size: 44px;
       line-height: 1;
     }
     .go-title {
       margin: 0;
-      font-size: 22px;
+      font-size: 20px;
       font-weight: 900;
       color: var(--gold);
     }
@@ -1005,46 +1183,45 @@
       color: #cbd5e1;
       line-height: 1.5;
     }
-    .go-actions {
+    .btn-grid-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
       width: 100%;
-      margin-top: 8px;
+      margin-top: 6px;
     }
   </style>
-<link rel="apple-touch-icon" sizes="512x512" href="./icon.png">
-<link rel="manifest" href="./manifest.json">
 </head>
 <body>
   <div id="app">
 
     <!-- =========================================================
-         上方區域：黑方手牌與競技狀態（支援 180° 面對面翻轉）
+         上方手牌區（同機為黑方；線上自動顯示對手手牌且不倒置）
          ========================================================= -->
-    <section id="top-tray" class="player-tray tabletop-flipped" aria-label="黑方手牌區">
+    <section id="top-tray" class="player-tray tabletop-flipped" aria-label="上方玩家手牌區">
       <div class="tray-inner">
         <div class="tray-header">
           <div class="player-meta">
-            <span class="side-dot black"></span>
-            <span class="player-name">黑方</span>
-            <span class="turn-pill">輪到你</span>
-            <span id="b-queen-warn" class="queen-warn-pill">必下蜂后</span>
+            <span id="top-side-dot" class="side-dot black"></span>
+            <span id="top-presence" class="presence-dot"></span>
+            <span id="top-player-name" class="player-name">黑方</span>
+            <span id="top-turn-pill" class="turn-pill">輪到你</span>
+            <span id="top-queen-warn" class="queen-warn-pill">必下蜂后</span>
           </div>
           <div class="tray-stats">
-            <div id="b-queen-chip" class="stat-chip">
-              <span>黑后</span>
-              <span id="b-surround" class="val">0/6</span>
+            <div id="top-queen-chip" class="stat-chip">
+              <span id="top-queen-label">黑后</span>
+              <span id="top-surround" class="val">0/6</span>
             </div>
-            <button id="b-clock" class="clock-chip hidden" title="點擊暫停／繼續計時">10:00</button>
+            <button id="top-clock" class="clock-chip hidden" title="計時器">10:00</button>
           </div>
         </div>
-        <div id="black-hand" class="hand-strip"></div>
+        <div id="top-hand" class="hand-strip"></div>
       </div>
     </section>
 
     <!-- =========================================================
-         中央區域：全幅無限觸控六角棋盤
+         中央全幅無限觸控六角棋盤
          ========================================================= -->
     <main id="board-stage">
       <svg id="hex-svg" aria-label="昆蟲棋無限六角棋盤">
@@ -1065,34 +1242,46 @@
         </g>
       </svg>
 
-      <!-- 左上精簡資訊：版本與回合 -->
-      <div id="board-meta-pill">
-        <span id="ver-badge" class="ver-tag">PLM 完整競賽</span>
-        <span>·</span>
-        <span id="ply-badge">第 1 手</span>
+      <!-- 左上精簡對局資訊與線上房號複製膠囊 -->
+      <div id="top-left-bar">
+        <div class="meta-pill">
+          <span id="ver-badge" class="ver-tag">PLM 競賽版</span>
+          <span>·</span>
+          <span id="ply-badge">第 1 手</span>
+        </div>
+        <button id="room-pill" class="meta-pill clickable" style="display:none;" title="點擊複製邀請連結">
+          <span>房號</span>
+          <strong id="room-pill-code">------</strong>
+          <span>📋</span>
+        </button>
       </div>
+
+      <!-- 線上模式等待對手落子提示 -->
+      <div id="wait-turn-pill">⏳ 等待對手落子...</div>
 
       <!-- 右側精簡浮動工具列 -->
       <div id="fab-bar">
         <button id="fab-center" class="fab-btn" title="置中並縮放棋盤" aria-label="置中鏡頭">⌖</button>
-        <button id="fab-undo" class="fab-btn" title="悔棋" aria-label="悔棋" disabled>↩</button>
-        <button id="fab-flip" class="fab-btn active" title="180° 面對面翻轉切換" aria-label="面對面翻轉">⇅</button>
-        <button id="fab-menu" class="fab-btn" title="版本與新開局設定" aria-label="設定選單">⚙</button>
-        <button id="fab-rules" class="fab-btn" title="完整規則與擴充說明" aria-label="規則說明">？</button>
+        <button id="fab-undo" class="fab-btn" title="悔棋／請求悔棋" aria-label="悔棋" disabled>↩</button>
+        <button id="fab-flip" class="fab-btn active" title="180° 面對面翻轉" aria-label="面對面翻轉">⇅</button>
+        <button id="fab-sound" class="fab-btn active" title="落子音效開關" aria-label="音效開關">🔊</button>
+        <button id="fab-surrender" class="fab-btn danger hidden" title="投降" aria-label="投降">🏳</button>
+        <button id="fab-menu" class="fab-btn" title="主選單與設定" aria-label="主選單">⚙</button>
+        <button id="fab-rules" class="fab-btn" title="完整規則說明" aria-label="規則說明">？</button>
       </div>
 
-      <!-- 鼠婦／蚊子搬運專屬操作提示條 -->
+      <!-- 鼠婦／蚊子搬運提示條 -->
       <div id="action-banner">
         <span id="action-banner-text">點綠格移動，或點紫框棋子發動搬運</span>
         <button id="btn-banner-back" class="banner-btn secondary" style="display:none;">返回</button>
         <button id="btn-banner-cancel" class="banner-btn">取消</button>
       </div>
 
-      <!-- 疊壓堆疊檢視卡（由上至下清單） -->
+      <!-- 疊壓清單卡片 -->
       <div id="stack-card">
         <div class="stack-card-head">
           <span>疊壓清單（由上至下）</span>
-          <button id="btn-close-stack" class="stack-close" aria-label="關閉疊壓清單">✕</button>
+          <button id="btn-close-stack" class="stack-close" aria-label="關閉">✕</button>
         </div>
         <div id="stack-list"></div>
       </div>
@@ -1103,134 +1292,158 @@
         <button id="btn-confirm-pass" class="primary-cta" style="padding:10px 14px; font-size:13px;">確認跳過回合</button>
       </div>
 
-      <!-- 棋鐘手動暫停遮罩 -->
+      <!-- 同機模式手動暫停遮罩 -->
       <div id="pause-overlay">
         <div style="font-size:20px; font-weight:900; color:#f5b942;">對局已暫停</div>
         <div style="font-size:12px; color:#cbd5e1;">競技棋鐘已凍結</div>
         <button id="btn-resume-clock" class="primary-cta" style="width:160px;">繼續對局</button>
       </div>
 
-      <!-- 浮動 Toast 提示 -->
+      <!-- 浮動 Toast -->
       <div id="toast"></div>
     </main>
 
     <!-- =========================================================
-         下方區域：白方手牌與競技狀態
+         下方手牌區（同機為白方；線上自動顯示自己手牌）
          ========================================================= -->
-    <section id="bottom-tray" class="player-tray active-turn" aria-label="白方手牌區">
+    <section id="bottom-tray" class="player-tray active-turn" aria-label="下方玩家手牌區">
       <div class="tray-inner">
         <div class="tray-header">
           <div class="player-meta">
-            <span class="side-dot white"></span>
-            <span class="player-name">白方</span>
-            <span class="turn-pill">輪到你</span>
-            <span id="w-queen-warn" class="queen-warn-pill">必下蜂后</span>
+            <span id="bottom-side-dot" class="side-dot white"></span>
+            <span id="bottom-presence" class="presence-dot"></span>
+            <span id="bottom-player-name" class="player-name">白方</span>
+            <span id="bottom-turn-pill" class="turn-pill">輪到你</span>
+            <span id="bottom-queen-warn" class="queen-warn-pill">必下蜂后</span>
           </div>
           <div class="tray-stats">
-            <div id="w-queen-chip" class="stat-chip">
-              <span>白后</span>
-              <span id="w-surround" class="val">0/6</span>
+            <div id="bottom-queen-chip" class="stat-chip">
+              <span id="bottom-queen-label">白后</span>
+              <span id="bottom-surround" class="val">0/6</span>
             </div>
-            <button id="w-clock" class="clock-chip hidden" title="點擊暫停／繼續計時">10:00</button>
+            <button id="bottom-clock" class="clock-chip hidden" title="計時器">10:00</button>
           </div>
         </div>
-        <div id="white-hand" class="hand-strip"></div>
+        <div id="bottom-hand" class="hand-strip"></div>
       </div>
     </section>
 
   </div>
 
   <!-- =========================================================
-       主選單 / 擴充版本與競技設定彈窗
+       主選單彈窗（線上對戰 / 同機雙人 + 共用規則設定）
        ========================================================= -->
   <div id="menu-modal" class="modal-backdrop open" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
         <div>
           <h2 class="modal-title">昆蟲棋 Hive 競技版</h2>
-          <div class="modal-sub">iPhone 雙人同機對戰 · 完整擴充規則引擎</div>
+          <div class="modal-sub">完整 PLM 擴充 · 線上連線 & 同機雙人</div>
         </div>
         <button id="btn-close-menu" class="modal-close-btn" style="display:none;" aria-label="返回對局">✕</button>
       </div>
 
       <div class="modal-body">
-        <!-- 1. 快速版本預設 -->
+        <!-- 模式分頁 -->
+        <div class="mode-tabs">
+          <button id="tab-online" class="mode-tab active" type="button">🌐 線上對戰</button>
+          <button id="tab-offline" class="mode-tab" type="button">📱 同機雙人</button>
+        </div>
+
+        <!-- 線上對戰專屬區塊 -->
+        <div id="online-section" class="online-box">
+          <div class="fb-status-bar">
+            <span id="fb-conn-dot" class="presence-dot show offline"></span>
+            <span id="fb-conn-text">正在連線至 Firebase 伺服器...</span>
+          </div>
+
+          <div>
+            <div class="sec-label" style="margin-bottom:5px;"><span>加入現有房間</span></div>
+            <div class="join-row">
+              <input id="input-room-code" class="room-input" type="tel" inputmode="numeric" maxlength="6" placeholder="輸入 6 位數房號" />
+              <button id="btn-join-room" class="btn-join" type="button">加入房間</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="sec-label" style="margin-bottom:5px;"><span>建立新房間：房主執棋</span></div>
+            <div class="chip-row cols-3">
+              <button class="opt-chip active" data-hostside="W" type="button">執白（先手）</button>
+              <button class="opt-chip" data-hostside="B" type="button">執黑（後手）</button>
+              <button class="opt-chip" data-hostside="R" type="button">隨機分配</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 共用設定：6 大版本預設 -->
         <div>
           <div class="sec-label">
-            <span>快速版本預設</span>
+            <span>擴充版本預設</span>
             <span id="custom-combo-badge" class="custom-badge" style="display:none;">自訂擴充組合</span>
           </div>
           <div class="preset-grid">
-            <button class="preset-btn" data-preset="std">
+            <button class="preset-btn" data-preset="std" type="button">
               <div class="preset-title"><span>基礎版</span><span style="font-size:10px;opacity:.75;">11 子</span></div>
               <div class="preset-desc">Standard 經典 5 種棋子</div>
             </button>
-            <button class="preset-btn" data-preset="m">
+            <button class="preset-btn" data-preset="m" type="button">
               <div class="preset-title"><span>蚊子擴充</span><span style="font-size:10px;opacity:.75;">12 子</span></div>
               <div class="preset-desc">基礎 + 1 蚊子（+M）</div>
             </button>
-            <button class="preset-btn" data-preset="l">
+            <button class="preset-btn" data-preset="l" type="button">
               <div class="preset-title"><span>瓢蟲擴充</span><span style="font-size:10px;opacity:.75;">12 子</span></div>
               <div class="preset-desc">基礎 + 1 瓢蟲（+L）</div>
             </button>
-            <button class="preset-btn" data-preset="p">
+            <button class="preset-btn" data-preset="p" type="button">
               <div class="preset-title"><span>鼠婦擴充</span><span style="font-size:10px;opacity:.75;">12 子</span></div>
               <div class="preset-desc">基礎 + 1 鼠婦（+P）</div>
             </button>
-            <button class="preset-btn" data-preset="ml">
+            <button class="preset-btn" data-preset="ml" type="button">
               <div class="preset-title"><span>雙擴充版</span><span style="font-size:10px;opacity:.75;">13 子</span></div>
               <div class="preset-desc">基礎 + 蚊子 + 瓢蟲</div>
             </button>
-            <button class="preset-btn active" data-preset="plm">
+            <button class="preset-btn active" data-preset="plm" type="button">
               <div class="preset-title"><span>完整競賽 PLM</span><span class="std-tag">賽事標準</span></div>
               <div class="preset-desc">14 子 · 蚊子 + 瓢蟲 + 鼠婦</div>
             </button>
           </div>
         </div>
 
-        <!-- 2. 個別擴充棋子自由勾選（與上方預設即時雙向連動） -->
+        <!-- 獨立擴充開關 -->
         <div>
           <div class="sec-label"><span>個別擴充棋子自由混搭</span></div>
           <div class="exp-row">
-            <button class="exp-toggle on" data-exp="M">
+            <button class="exp-toggle on" data-exp="M" type="button">
               <span class="exp-toggle-name">蚊子 (M)</span>
               <span class="exp-toggle-state">已啟用</span>
             </button>
-            <button class="exp-toggle on" data-exp="L">
+            <button class="exp-toggle on" data-exp="L" type="button">
               <span class="exp-toggle-name">瓢蟲 (L)</span>
               <span class="exp-toggle-state">已啟用</span>
             </button>
-            <button class="exp-toggle on" data-exp="P">
+            <button class="exp-toggle on" data-exp="P" type="button">
               <span class="exp-toggle-name">鼠婦 (P)</span>
               <span class="exp-toggle-state">已啟用</span>
             </button>
           </div>
         </div>
 
-        <!-- 3. 競技棋鐘設定 -->
+        <!-- 競技棋鐘預設 -->
         <div>
-          <div class="sec-label"><span>競技棋鐘計時器</span></div>
+          <div class="sec-label"><span>競技棋鐘設定</span></div>
           <div class="chip-row">
-            <button class="opt-chip active" data-time="0">不限時</button>
-            <button class="opt-chip" data-time="300">5 分鐘</button>
-            <button class="opt-chip" data-time="600">10 分鐘</button>
-            <button class="opt-chip" data-time="900">15 分鐘</button>
-          </div>
-          <div id="increment-row" style="margin-top:8px; display:none;">
-            <div class="sec-label" style="margin-bottom:5px;"><span>每步加秒（Fischer）</span></div>
-            <div class="chip-row cols-3">
-              <button class="opt-chip" data-inc="0">不加秒</button>
-              <button class="opt-chip active" data-inc="5">+5 秒/步</button>
-              <button class="opt-chip" data-inc="10">+10 秒/步</button>
-            </div>
+            <button class="opt-chip active" data-clock="0,0" type="button">不限時</button>
+            <button class="opt-chip" data-clock="300,5" type="button">5分+5秒</button>
+            <button class="opt-chip" data-clock="600,5" type="button">10分+5秒</button>
+            <button class="opt-chip" data-clock="900,10" type="button">15分+10秒</button>
           </div>
         </div>
 
-        <!-- 4. 競賽與面對面設定 -->
+        <!-- 競賽規則與同機翻轉開關 -->
         <div style="display:flex; flex-direction:column; gap:8px;">
           <div class="switch-item">
             <div>
-              <div class="switch-text-main">競賽開局規則（首手禁下蜂后）</div>
+              <div class="switch-text-main">競賽開局規則（第 1 手禁下蜂后）</div>
               <div class="switch-text-sub">國際賽事標準，避免過早和局</div>
             </div>
             <label class="ios-switch">
@@ -1239,10 +1452,10 @@
             </label>
           </div>
 
-          <div class="switch-item">
+          <div id="offline-flip-row" class="switch-item" style="display:none;">
             <div>
               <div class="switch-text-main">180° 面對面桌遊模式</div>
-              <div class="switch-text-sub">將上方黑方手牌與計時器正向旋轉給對座玩家</div>
+              <div class="switch-text-sub">上方黑方手牌與狀態列旋轉 180°</div>
             </div>
             <label class="ios-switch">
               <input id="chk-flip" type="checkbox" checked />
@@ -1251,7 +1464,43 @@
           </div>
         </div>
 
-        <button id="btn-start-match" class="primary-cta">開始新對局</button>
+        <button id="btn-primary-start" class="primary-cta" type="button">建立線上對戰房間</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       等待對手加入彈窗（線上開房用）
+       ========================================================= -->
+  <div id="waiting-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:360px;">
+      <div class="center-modal-body">
+        <div class="go-emoji">📡</div>
+        <h3 class="go-title">等待對手加入房間</h3>
+        <p class="go-desc" id="wait-room-info">請將下方 6 位數房號或邀請連結分享給朋友</p>
+        <div id="wait-code-display" class="wait-room-code">------</div>
+        <div class="btn-grid-2">
+          <button id="btn-copy-code" class="secondary-cta" type="button">複製房號</button>
+          <button id="btn-copy-link" class="primary-cta" style="padding:11px 12px; font-size:13px;" type="button">複製邀請連結</button>
+        </div>
+        <button id="btn-cancel-wait" class="danger-cta" style="margin-top:4px;" type="button">取消並返回選單</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       線上互動請求／確認彈窗（悔棋請求、投降確認）
+       ========================================================= -->
+  <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:340px;">
+      <div class="center-modal-body">
+        <div id="cf-emoji" class="go-emoji">❓</div>
+        <h3 id="cf-title" class="go-title">確認操作</h3>
+        <p id="cf-desc" class="go-desc"></p>
+        <div class="btn-grid-2">
+          <button id="btn-cf-cancel" class="secondary-cta" type="button">取消</button>
+          <button id="btn-cf-ok" class="primary-cta" style="padding:11px 12px; font-size:13px;" type="button">確認</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1260,79 +1509,180 @@
        勝負 / 和局彈窗
        ========================================================= -->
   <div id="gameover-modal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal-card" style="max-width:340px;">
-      <div class="gameover-body">
+    <div class="modal-card" style="max-width:350px;">
+      <div class="center-modal-body">
         <div id="go-emoji" class="go-emoji">🏆</div>
         <h2 id="go-title" class="go-title">白方獲勝！</h2>
         <p id="go-desc" class="go-desc">黑方蜂后周圍 6 格已被完全包圍。</p>
-        <div class="go-actions">
-          <button id="btn-go-inspect" class="secondary-cta">檢視棋盤</button>
-          <button id="btn-go-rematch" class="primary-cta" style="padding:11px 14px; font-size:13px;">再來一局</button>
+        <p id="go-rematch-status" class="go-desc" style="color:#fde68a; font-weight:800; display:none;"></p>
+        <div class="btn-grid-2">
+          <button id="btn-go-inspect" class="secondary-cta" type="button">檢視棋盤</button>
+          <button id="btn-go-rematch" class="primary-cta" style="padding:11px 12px; font-size:13px;" type="button">再來一局</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- =========================================================
-       完整官方規則與擴充說明彈窗
+       完整官方規則說明彈窗
        ========================================================= -->
   <div id="rules-modal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <h3 class="modal-title">昆蟲棋官方競技規則（含 PLM）</h3>
-          <div class="modal-sub">嚴格遵循 Gen42 / BoardSpace 賽事 FAQ</div>
+          <h3 class="modal-title">昆蟲棋官方規則（基礎 + PLM）</h3>
+          <div class="modal-sub">嚴格遵循 Gen42 / BoardSpace 賽事標準</div>
         </div>
-        <button id="btn-close-rules" class="modal-close-btn" aria-label="關閉規則">✕</button>
+        <button id="btn-close-rules" class="modal-close-btn" aria-label="關閉">✕</button>
       </div>
       <div class="modal-body rules-block">
-        <h4>一、核心規則與勝負</h4>
-        <p><strong>勝負與和局：</strong>率先把對方蜂后周圍 6 格填滿（不分敵我）即獲勝；若雙方蜂后同時圍滿、完全相同盤面重複 3 次（含輪到同一方與暈眩狀態）、或雙方連續無合法步，判為和局。</p>
-        <p><strong>生棋與蜂后規定：</strong>第 1 手固定放中心，第 2 手鄰接第 1 手；第 3 手起僅能放於「接觸己方頂層色且不接觸敵方頂層色」的空格。雙方須於<strong>第 4 手（含）前</strong>放下蜂后，放下前不可移動或發動特殊能力。</p>
-        <p><strong>一巢與窄門：</strong>離位時剩餘蟲群必須保持單一連通；地面滑行須滿足兩共鄰格「恰好 1 格非空」。高低爬行／降落僅受高於門檻的雙側高牆阻擋。</p>
+        <h4>一、勝負與核心規則</h4>
+        <p><strong>勝負與和局：</strong>率先把對方蜂后周圍 6 格填滿（不分敵我）即獲勝；雙方蜂后同時圍滿、完全相同盤面重複 3 次、或雙方連續無合法步判和局；棋鐘歸零判超時負。</p>
+        <p><strong>生棋與蜂后：</strong>第 1 手放中心，第 2 手鄰接第 1 手；第 3 手起新棋僅能放於「只接觸己方頂層色且不接觸敵方頂層色」的空格。雙方須於<strong>第 4 手（含）前</strong>放下蜂后，放下前不可移動或發動特殊能力。</p>
+        <p><strong>一巢與自由滑動：</strong>離位時剩餘蟲群須保持單一連通；地面滑行須滿足兩共鄰格「恰好 1 格非空」。高低爬行／降落僅受高於門檻的雙側高牆阻擋。</p>
 
         <h4>二、基礎 5 種棋子</h4>
-        <div class="rules-piece-row"><div><strong>蜂后 (Q ×1)：</strong>地面滑行 1 格。</div></div>
-        <div class="rules-piece-row"><div><strong>兵蟻 (A ×3)：</strong>沿蟲群外圍自由地面滑行任意格。</div></div>
-        <div class="rules-piece-row"><div><strong>甲蟲 (B ×2)：</strong>走 1 格，可爬上棋子頂部壓制並將該格改判為己方顏色。</div></div>
-        <div class="rules-piece-row"><div><strong>蚱蜢 (G ×3)：</strong>沿六角直線跳過至少 1 顆連續棋子落於首個空格，無視窄門。</div></div>
-        <div class="rules-piece-row"><div><strong>蜘蛛 (S ×2)：</strong>沿蟲群邊緣剛好走 3 格，單次路徑不可回頭。</div></div>
+        <div class="rules-piece-row"><strong>蜂后 (Q ×1)：</strong>地面滑行 1 格。</div>
+        <div class="rules-piece-row"><strong>兵蟻 (A ×3)：</strong>沿蟲群外圍自由地面滑行任意格。</div>
+        <div class="rules-piece-row"><strong>甲蟲 (B ×2)：</strong>走 1 格，可爬上棋子頂部壓制並將該格改判為己方顏色。</div>
+        <div class="rules-piece-row"><strong>蚱蜢 (G ×3)：</strong>沿直線跳過至少 1 顆連續棋子落於首個空格，無視窄門。</div>
+        <div class="rules-piece-row"><strong>蜘蛛 (S ×2)：</strong>沿蟲群邊緣剛好走 3 格，單次路徑不可回頭。</div>
 
-        <h4>三、擴充 3 種棋子（M / L / P）</h4>
-        <div class="rules-piece-row">
-          <div><strong>瓢蟲 (L ×1)：</strong>固定 3 步——先爬上蟲群頂部走 2 格（皆為有棋格且不回起點），第 3 步必須降落至地面空格，遵循高低窄門規則。</div>
-        </div>
-        <div class="rules-piece-row">
-          <div><strong>鼠婦 (P ×1) 與暈眩規則：</strong>可地面滑行 1 格，或在地面未被壓且未暈眩時，原地將相鄰 1 顆未疊壓、未暈眩、不破壞一巢規則的棋子（敵我皆可）抬過自身頭頂放至另一相鄰空格（兩側皆有 ≥2 層高牆時不可抬起或放下）。<strong>暈眩（⚡）：</strong>上一回合剛被移動或搬運的棋子會進入暈眩，本回合不可移動、不可發動能力、也不可被搬運。</div>
-        </div>
-        <div class="rules-piece-row">
-          <div><strong>蚊子 (M ×1)：</strong>在地面時複製所有相鄰頂層棋子的走法（含鄰接鼠婦之搬運能力，即使該鼠婦正暈眩仍可複製）；一旦透過甲蟲爬上蟲群頂部，即鎖定為甲蟲直到落地。若僅與另一隻蚊子相鄰則無法移動。</div>
-        </div>
-
-        <h4>四、手勢操作提示</h4>
-        <p>• <strong>單指拖曳</strong>平移棋盤；<strong>雙指捏合</strong>以指間中心平滑縮放；點右側 <strong>⌖</strong> 一鍵置中。</p>
-        <p>• 點選己方<strong>鼠婦</strong>或相鄰鼠婦的<strong>蚊子</strong>時，<strong>綠格</strong>代表普通移動，<strong>亮紫框棋子</strong>代表可搬運對象；點紫框棋子後再點<strong>紫色空格</strong>即可完成搬運。</p>
+        <h4>三、擴充 3 種棋子（PLM）與暈眩</h4>
+        <div class="rules-piece-row"><strong>瓢蟲 (L ×1)：</strong>固定 3 步——先爬上蟲群頂部走 2 格（皆為有棋格），第 3 步必須降落至地面空格，遵守高度窄門。</div>
+        <div class="rules-piece-row"><strong>鼠婦 (P ×1) 與暈眩 (⚡)：</strong>可地面滑行 1 格，或在地面未被壓且未暈眩時，原地將相鄰 1 顆未疊壓、未暈眩、不破壞一巢的棋子（敵我皆可）抬過自身頭頂放至另一相鄰空格。上一回合剛移動或被搬運的棋子會顯示 <strong>⚡ 暈眩</strong>，本回合不可移動、不可搬運、亦不可被搬運。</div>
+        <div class="rules-piece-row"><strong>蚊子 (M ×1)：</strong>在地面時複製所有相鄰頂層棋子的走法（含鄰接鼠婦之搬運能力，即使該鼠婦正暈眩）；一旦爬上蟲群頂部即永久鎖定為甲蟲直到落地。</div>
       </div>
     </div>
   </div>
 
   <!-- =========================================================
-       核心 JavaScript：完整規則引擎（含 M/L/P）、棋鐘、觸控與渲染
+       核心 JavaScript：規則引擎 + Firebase 線上同步 + 音效 + 觸控
        ========================================================= -->
   <script>
     (() => {
       'use strict';
 
       /* =========================================================
-         1. 基礎常數與六角座標幾何
+         1. Firebase 初始化（安全 try/catch，斷網仍可玩同機模式）
+         ========================================================= */
+      const firebaseConfig = {
+        apiKey: "AIzaSyDrA73lLURYf4gBIn6egz17QsACzkAQp7o",
+        authDomain: "hive-12520.firebaseapp.com",
+        databaseURL: "https://hive-12520-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "hive-12520",
+        storageBucket: "hive-12520.firebasestorage.app",
+        messagingSenderId: "848622175952",
+        appId: "1:848622175952:web:ac0a1d9ab486d4cfd000d5",
+        measurementId: "G-D3S840VY3C"
+      };
+
+      let fbDb = null;
+      let fbConnected = false;
+
+      try {
+        if (typeof firebase !== 'undefined' && firebase.initializeApp) {
+          if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+          fbDb = firebase.database();
+          fbDb.ref('.info/connected').on('value', (snap) => {
+            fbConnected = Boolean(snap.val());
+            updateFirebaseStatusUI();
+            if (fbConnected && online.roomId && online.role !== 'spectator') {
+              registerOnlinePresence();
+            }
+          });
+        }
+      } catch (err) {
+        fbDb = null;
+        fbConnected = false;
+      }
+
+      function getOrCreateClientId() {
+        try {
+          let id = localStorage.getItem('hive_client_id');
+          if (!id) {
+            id = 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+            localStorage.setItem('hive_client_id', id);
+          }
+          return id;
+        } catch (e) {
+          return 'c_' + Math.random().toString(36).slice(2, 10);
+        }
+      }
+      const CLIENT_ID = getOrCreateClientId();
+
+      /* =========================================================
+         2. Web Audio API 輕量合成音效（無外部音檔）
+         ========================================================= */
+      let audioCtx = null;
+      let soundEnabled = true;
+
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+          return audioCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function playSound(kind) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (kind === 'place' || kind === 'move') {
+          // 暖木質落子敲擊聲
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(kind === 'place' ? 240 : 300, now);
+          osc.frequency.exponentialRampToValueAtTime(95, now + 0.08);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.start(now);
+          osc.stop(now + 0.095);
+        } else if (kind === 'carry') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.11);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        } else if (kind === 'notify') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.3, now);
+          osc.frequency.setValueAtTime(880, now + 0.07);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.23);
+        } else if (kind === 'win') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(554.37, now + 0.1);
+          osc.frequency.setValueAtTime(659.25, now + 0.2);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.start(now);
+          osc.stop(now + 0.46);
+        }
+      }
+
+      /* =========================================================
+         3. 基礎常數、幾何與 8 種昆蟲 SVG
          ========================================================= */
       const DIRS = [
-        [1, 0],   // 0: 右
-        [1, -1],  // 1: 右上
-        [0, -1],  // 2: 左上
-        [-1, 0],  // 3: 左
-        [-1, 1],  // 4: 左下
-        [0, 1]    // 5: 右下
+        [1, 0], [1, -1], [0, -1],
+        [-1, 0], [-1, 1], [0, 1]
       ];
 
       const ALL_TYPES = ['Q', 'A', 'B', 'G', 'S', 'M', 'L', 'P'];
@@ -1378,89 +1728,78 @@
         return out;
       }
 
-      /* =========================================================
-         2. 八種昆蟲高對比內嵌 SVG 圖示
-         ========================================================= */
       function getInsectSVG(type, stroke, fill) {
         switch (type) {
-          case 'Q': // 蜂后：皇冠 + 條紋蜂身 + 雙翼
-            return `
-              <g stroke="${stroke}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M-8,-14 L-4.8,-9 L0,-15.5 L4.8,-9 L8,-14 L7,-7 L-7,-7 Z" fill="${fill}" />
-                <ellipse cx="0" cy="4.2" rx="6.8" ry="9.8" fill="${fill}" />
-                <path d="M-6,1 L6,1 M-6,6 L6,6 M-4,10.2 L4,10.2" stroke-width="1.8" />
-                <path d="M-7,-1 C-16,-7 -17.5,3 -7.5,5.5" fill="${fill}" fill-opacity="0.35" />
-                <path d="M7,-1 C16,-7 17.5,3 7.5,5.5" fill="${fill}" fill-opacity="0.35" />
-              </g>`;
-          case 'A': // 兵蟻：頭胸腹三節 + 觸角 + 六足
-            return `
-              <g stroke="${stroke}" fill="${fill}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="0" cy="-10" r="4" />
-                <ellipse cx="0" cy="-1" rx="3.2" ry="4.4" />
-                <ellipse cx="0" cy="9" rx="5" ry="6.2" />
-                <path d="M-2,-13 L-6,-18 M2,-13 L6,-18" fill="none" />
-                <path d="M-3,-3 L-11,-7 M3,-3 L11,-7 M-3,0 L-12,1 M3,0 L12,1 M-4,4 L-11,10 M4,4 L11,10" fill="none" />
-              </g>`;
-          case 'B': // 甲蟲：圓甲鞘翅 + 大顎
-            return `
-              <g stroke="${stroke}" fill="${fill}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M-4,-11 L-7.5,-16.5 M4,-11 L7.5,-16.5" fill="none" stroke-width="2.2" />
-                <ellipse cx="0" cy="2" rx="9.2" ry="11.2" />
-                <path d="M-9,-3 Q0,-6 9,-3 M0,-4.5 L0,13" fill="none" />
-                <path d="M-9,-4 L-14,-8 M9,-4 L14,-8 M-9.5,2 L-14.5,3 M9.5,2 L14.5,3 M-8,8 L-13,13 M8,8 L13,13" fill="none" stroke-width="1.8" />
-              </g>`;
-          case 'G': // 蚱蜢：修長身體 + 後跳長腿
-            return `
-              <g stroke="${stroke}" fill="${fill}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <ellipse cx="0" cy="0.5" rx="4" ry="11.8" />
-                <path d="M-2,-11 L-6,-17 M2,-11 L6,-17 M-4,-4 L-10,-8 M4,-4 L10,-8" fill="none" stroke-width="1.7" />
-                <path d="M-4,2 L-13,-7 L-11,11.5 M4,2 L13,-7 L11,11.5" fill="none" stroke-width="2.2" />
-              </g>`;
-          case 'S': // 蜘蛛：頭胸 + 圓腹 + 八足
-            return `
-              <g stroke="${stroke}" fill="${fill}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="0" cy="-6" r="4.3" />
-                <ellipse cx="0" cy="5.5" rx="6.6" ry="7.6" />
-                <path d="M-4,-8 L-12,-14 M4,-8 L12,-14 M-4,-5 L-14,-6 M4,-5 L14,-6 M-5,-1 L-14,3 M5,-1 L14,3 M-5,4 L-12,13 M5,4 L12,13" fill="none" />
-              </g>`;
-          case 'M': // 蚊子：細長口器 + 後掠雙翼 + 纖長六足
-            return `
-              <g stroke="${stroke}" fill="${fill}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M0,-12 L0,-19" fill="none" stroke-width="2" />
-                <circle cx="0" cy="-9.5" r="2.7" />
-                <ellipse cx="0" cy="3.5" rx="2.6" ry="10.2" />
-                <path d="M-2,-4 C-13,-9 -16,0 -5,4 Z" fill-opacity="0.45" />
-                <path d="M2,-4 C13,-9 16,0 5,4 Z" fill-opacity="0.45" />
-                <path d="M-2.5,-7 L-11,-13 M2.5,-7 L11,-13 M-2.5,2 L-13,8 L-11,15 M2.5,2 L13,8 L11,15" fill="none" stroke-width="1.6" />
-              </g>`;
-          case 'L': // 瓢蟲：圓頂斑點背甲 + 觸角
-            return `
-              <g stroke="${stroke}" fill="${fill}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M-3,-12.5 L-6,-16.5 M3,-12.5 L6,-16.5" fill="none" stroke-width="1.7" />
-                <path d="M-6,-8.5 A6.5,5.5 0 0 1 6,-8.5 Z" />
-                <circle cx="0" cy="2.5" r="10.5" />
-                <path d="M0,-8 L0,13" fill="none" />
-                <circle cx="-4.8" cy="-1.5" r="1.7" fill="${stroke}" />
-                <circle cx="4.8" cy="-1.5" r="1.7" fill="${stroke}" />
-                <circle cx="-4.8" cy="5.8" r="1.7" fill="${stroke}" />
-                <circle cx="4.8" cy="5.8" r="1.7" fill="${stroke}" />
-                <path d="M-10,-2 L-14,-4 M10,-2 L14,-4 M-10.5,4 L-14.5,6 M10.5,4 L14.5,6" fill="none" stroke-width="1.7" />
-              </g>`;
-          case 'P': // 鼠婦（潮蟲）：分節裝甲橢圓甲殼 + 觸角 + 短足
-            return `
-              <g stroke="${stroke}" fill="${fill}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M-3,-12 L-7,-16.5 M3,-12 L7,-16.5" fill="none" stroke-width="1.8" />
-                <ellipse cx="0" cy="1" rx="8.6" ry="12.5" />
-                <path d="M-7.5,-5 Q0,-2.5 7.5,-5 M-8.5,0 Q0,2.5 8.5,0 M-8,5 Q0,7.5 8,5 M-6,9.5 Q0,11.5 6,9.5" fill="none" stroke-width="1.7" />
-                <path d="M-8.5,-5 L-13,-6 M8.5,-5 L13,-6 M-9,0 L-13.5,0.5 M9,0 L13.5,0.5 M-8.5,5.5 L-13,7 M8.5,5.5 L13,7" fill="none" stroke-width="1.6" />
-              </g>`;
+          case 'Q':
+            return `<g stroke="${stroke}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M-8,-14 L-4.8,-9 L0,-15.5 L4.8,-9 L8,-14 L7,-7 L-7,-7 Z" fill="${fill}" />
+              <ellipse cx="0" cy="4.2" rx="6.8" ry="9.8" fill="${fill}" />
+              <path d="M-6,1 L6,1 M-6,6 L6,6 M-4,10.2 L4,10.2" stroke-width="1.8" />
+              <path d="M-7,-1 C-16,-7 -17.5,3 -7.5,5.5" fill="${fill}" fill-opacity="0.35" />
+              <path d="M7,-1 C16,-7 17.5,3 7.5,5.5" fill="${fill}" fill-opacity="0.35" />
+            </g>`;
+          case 'A':
+            return `<g stroke="${stroke}" fill="${fill}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="0" cy="-10" r="4" />
+              <ellipse cx="0" cy="-1" rx="3.2" ry="4.4" />
+              <ellipse cx="0" cy="9" rx="5" ry="6.2" />
+              <path d="M-2,-13 L-6,-18 M2,-13 L6,-18" fill="none" />
+              <path d="M-3,-3 L-11,-7 M3,-3 L11,-7 M-3,0 L-12,1 M3,0 L12,1 M-4,4 L-11,10 M4,4 L11,10" fill="none" />
+            </g>`;
+          case 'B':
+            return `<g stroke="${stroke}" fill="${fill}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M-4,-11 L-7.5,-16.5 M4,-11 L7.5,-16.5" fill="none" stroke-width="2.2" />
+              <ellipse cx="0" cy="2" rx="9.2" ry="11.2" />
+              <path d="M-9,-3 Q0,-6 9,-3 M0,-4.5 L0,13" fill="none" />
+              <path d="M-9,-4 L-14,-8 M9,-4 L14,-8 M-9.5,2 L-14.5,3 M9.5,2 L14.5,3 M-8,8 L-13,13 M8,8 L13,13" fill="none" stroke-width="1.8" />
+            </g>`;
+          case 'G':
+            return `<g stroke="${stroke}" fill="${fill}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="0" cy="0.5" rx="4" ry="11.8" />
+              <path d="M-2,-11 L-6,-17 M2,-11 L6,-17 M-4,-4 L-10,-8 M4,-4 L10,-8" fill="none" stroke-width="1.7" />
+              <path d="M-4,2 L-13,-7 L-11,11.5 M4,2 L13,-7 L11,11.5" fill="none" stroke-width="2.2" />
+            </g>`;
+          case 'S':
+            return `<g stroke="${stroke}" fill="${fill}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="0" cy="-6" r="4.3" />
+              <ellipse cx="0" cy="5.5" rx="6.6" ry="7.6" />
+              <path d="M-4,-8 L-12,-14 M4,-8 L12,-14 M-4,-5 L-14,-6 M4,-5 L14,-6 M-5,-1 L-14,3 M5,-1 L14,3 M-5,4 L-12,13 M5,4 L12,13" fill="none" />
+            </g>`;
+          case 'M':
+            return `<g stroke="${stroke}" fill="${fill}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M0,-12 L0,-19" fill="none" stroke-width="2" />
+              <circle cx="0" cy="-9.5" r="2.7" />
+              <ellipse cx="0" cy="3.5" rx="2.6" ry="10.2" />
+              <path d="M-2,-4 C-13,-9 -16,0 -5,4 Z" fill-opacity="0.45" />
+              <path d="M2,-4 C13,-9 16,0 5,4 Z" fill-opacity="0.45" />
+              <path d="M-2.5,-7 L-11,-13 M2.5,-7 L11,-13 M-2.5,2 L-13,8 L-11,15 M2.5,2 L13,8 L11,15" fill="none" stroke-width="1.6" />
+            </g>`;
+          case 'L':
+            return `<g stroke="${stroke}" fill="${fill}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M-3,-12.5 L-6,-16.5 M3,-12.5 L6,-16.5" fill="none" stroke-width="1.7" />
+              <path d="M-6,-8.5 A6.5,5.5 0 0 1 6,-8.5 Z" />
+              <circle cx="0" cy="2.5" r="10.5" />
+              <path d="M0,-8 L0,13" fill="none" />
+              <circle cx="-4.8" cy="-1.5" r="1.7" fill="${stroke}" />
+              <circle cx="4.8" cy="-1.5" r="1.7" fill="${stroke}" />
+              <circle cx="-4.8" cy="5.8" r="1.7" fill="${stroke}" />
+              <circle cx="4.8" cy="5.8" r="1.7" fill="${stroke}" />
+              <path d="M-10,-2 L-14,-4 M10,-2 L14,-4 M-10.5,4 L-14.5,6 M10.5,4 L14.5,6" fill="none" stroke-width="1.7" />
+            </g>`;
+          case 'P':
+            return `<g stroke="${stroke}" fill="${fill}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M-3,-12 L-7,-16.5 M3,-12 L7,-16.5" fill="none" stroke-width="1.8" />
+              <ellipse cx="0" cy="1" rx="8.6" ry="12.5" />
+              <path d="M-7.5,-5 Q0,-2.5 7.5,-5 M-8.5,0 Q0,2.5 8.5,0 M-8,5 Q0,7.5 8,5 M-6,9.5 Q0,11.5 6,9.5" fill="none" stroke-width="1.7" />
+              <path d="M-8.5,-5 L-13,-6 M8.5,-5 L13,-6 M-9,0 L-13.5,0.5 M9,0 L13.5,0.5 M-8.5,5.5 L-13,7 M8.5,5.5 L13,7" fill="none" stroke-width="1.6" />
+            </g>`;
           default:
             return '';
         }
       }
 
       /* =========================================================
-         3. 官方規則引擎（基礎版 + 蚊子 M + 瓢蟲 L + 鼠婦 P & 暈眩）
+         4. 官方規則引擎（基礎版 + PLM 完整實作）
          ========================================================= */
       function topPiece(board, key) {
         const st = board.get(key);
@@ -1472,14 +1811,9 @@
         return st ? st.length : 0;
       }
 
-      /**
-       * Tarjan 割點演算法 O(V+E)：
-       * 一次遍歷找出所有單層移開會破壞「一巢連通」的座標鍵。
-       */
       function findArticulationPoints(board) {
         const ap = new Set();
         if (board.size <= 2) return ap;
-
         const disc = new Map();
         const low = new Map();
         let timer = 0;
@@ -1490,12 +1824,10 @@
           disc.set(uKey, d);
           low.set(uKey, d);
           let children = 0;
-
           const u = parseKey(uKey);
           for (let i = 0; i < 6; i++) {
             const vKey = keyOf(u.q + DIRS[i][0], u.r + DIRS[i][1]);
             if (!board.has(vKey) || vKey === parentKey) continue;
-
             if (disc.has(vKey)) {
               const dv = disc.get(vKey);
               if (dv < low.get(uKey)) low.set(uKey, dv);
@@ -1504,7 +1836,6 @@
               dfs(vKey, uKey);
               const lv = low.get(vKey);
               if (lv < low.get(uKey)) low.set(uKey, lv);
-
               if (parentKey === null) {
                 if (children > 1) ap.add(uKey);
               } else if (lv >= d) {
@@ -1513,7 +1844,6 @@
             }
           }
         }
-
         dfs(startKey, null);
         return ap;
       }
@@ -1526,14 +1856,10 @@
         return !ap.has(key);
       }
 
-      /**
-       * 地面自由滑動檢查（呼叫前需已暫時移開起點棋子）
-       */
       function canGroundSlide(board, q, r, dirIdx) {
         const dq = DIRS[dirIdx][0];
         const dr = DIRS[dirIdx][1];
         if (board.has(keyOf(q + dq, r + dr))) return false;
-
         const cDir = DIRS[(dirIdx + 5) % 6];
         const dDir = DIRS[(dirIdx + 1) % 6];
         const hasC = board.has(keyOf(q + cDir[0], r + cDir[1]));
@@ -1541,33 +1867,23 @@
         return hasC !== hasD;
       }
 
-      /**
-       * 高低爬行／降落自由滑動檢查（甲蟲、升空蚊子、瓢蟲、鼠婦搬運通用）
-       * @param hFrom 起點於棋子離位後的高度
-       * @param hTo   目標格目前的高度
-       */
       function canElevatedStep(board, q, r, dirIdx, hFrom, hTo) {
         const hGate = hFrom > hTo ? hFrom : hTo;
         const cDir = DIRS[(dirIdx + 5) % 6];
         const dDir = DIRS[(dirIdx + 1) % 6];
         const hC = stackHeight(board, keyOf(q + cDir[0], r + cDir[1]));
         const hD = stackHeight(board, keyOf(q + dDir[0], r + dDir[1]));
-
         if (hC > hGate && hD > hGate) return false;
         if (hFrom === 0 && hTo === 0 && hC === 0 && hD === 0) return false;
         return true;
       }
 
-      /**
-       * 取得某方合法生棋格
-       */
       function getLegalPlacements(board, player) {
         if (board.size === 0) return [keyOf(0, 0)];
         if (board.size === 1) {
           const p = parseKey(board.keys().next().value);
           return DIRS.map(([dq, dr]) => keyOf(p.q + dq, p.r + dr));
         }
-
         const candidates = new Set();
         for (const k of board.keys()) {
           const p = parseKey(k);
@@ -1576,7 +1892,6 @@
             if (!board.has(nk)) candidates.add(nk);
           }
         }
-
         const valid = [];
         for (const ck of candidates) {
           const p = parseKey(ck);
@@ -1586,10 +1901,7 @@
             const tp = topPiece(board, keyOf(p.q + DIRS[i][0], p.r + DIRS[i][1]));
             if (tp) {
               if (tp.player === player) touchesOwn = true;
-              else {
-                touchesEnemy = true;
-                break;
-              }
+              else { touchesEnemy = true; break; }
             }
           }
           if (touchesOwn && !touchesEnemy) valid.push(ck);
@@ -1597,16 +1909,11 @@
         return valid;
       }
 
-      /**
-       * 依「指定棋子類型」計算從 fromKey 出發的普通移動目標集合
-       * （可供本身棋子與地面蚊子複製共用，呼叫者須先確保一巢規則與未暈眩）
-       */
       function getMovesAsType(board, fromKey, asType) {
         const origin = parseKey(fromKey);
         const q = origin.q;
         const r = origin.r;
 
-        // 蚱蜢：直線跳越至少 1 顆連續棋子
         if (asType === 'G') {
           const res = [];
           for (let d = 0; d < 6; d++) {
@@ -1619,7 +1926,6 @@
           return res;
         }
 
-        // 甲蟲（或高空蚊子）：相鄰 6 格高低爬行／降落
         if (asType === 'B') {
           const res = [];
           const hFrom = stackHeight(board, fromKey) - 1;
@@ -1631,7 +1937,6 @@
           return res;
         }
 
-        // 其餘地面起跳類型（Q、P、A、S、L）：先暫時移起該格頂層棋子
         const st = board.get(fromKey);
         const popped = st.pop();
         const emptied = st.length === 0;
@@ -1669,10 +1974,7 @@
           } else if (asType === 'S') {
             const visitedPath = new Set([fromKey]);
             function dfsSpider(cq, cr, depth) {
-              if (depth === 3) {
-                targets.add(keyOf(cq, cr));
-                return;
-              }
+              if (depth === 3) { targets.add(keyOf(cq, cr)); return; }
               for (let d = 0; d < 6; d++) {
                 if (canGroundSlide(board, cq, cr, d)) {
                   const nq = cq + DIRS[d][0];
@@ -1688,7 +1990,6 @@
             }
             dfsSpider(q, r, 0);
           } else if (asType === 'L') {
-            // 瓢蟲嚴格 3 步：上(有棋格) -> 頂(另一有棋格) -> 下(地面空格，非起點)
             for (let d1 = 0; d1 < 6; d1++) {
               const q1 = q + DIRS[d1][0];
               const r1 = r + DIRS[d1][1];
@@ -1702,7 +2003,7 @@
                 const r2 = r1 + DIRS[d2][1];
                 const k2 = keyOf(q2, r2);
                 const h2 = stackHeight(board, k2);
-                if (h2 === 0) continue; // 因起點已暫移為空，自動排除起點
+                if (h2 === 0) continue;
                 if (!canElevatedStep(board, q1, r1, d2, h1, h2)) continue;
 
                 for (let d3 = 0; d3 < 6; d3++) {
@@ -1710,9 +2011,7 @@
                   const r3 = r2 + DIRS[d3][1];
                   const k3 = keyOf(q3, r3);
                   if (k3 === fromKey || board.has(k3)) continue;
-                  if (canElevatedStep(board, q2, r2, d3, h2, 0)) {
-                    targets.add(k3);
-                  }
+                  if (canElevatedStep(board, q2, r2, d3, h2, 0)) targets.add(k3);
                 }
               }
             }
@@ -1721,16 +2020,12 @@
           st.push(popped);
           if (emptied) board.set(fromKey, st);
         }
-
         return Array.from(targets);
       }
 
-      /**
-       * 檢查指定棋子是否具備發動鼠婦特殊搬運能力（鼠婦本身，或地面上相鄰地面鼠婦之蚊子）
-       */
       function canActAsPillbugCarrier(board, key, stunnedPieceId) {
         const st = board.get(key);
-        if (!st || st.length !== 1) return false; // 必須位於地面且未被壓頂
+        if (!st || st.length !== 1) return false;
         const p = st[0];
         if (p.id === stunnedPieceId) return false;
         if (p.type === 'P') return true;
@@ -1739,57 +2034,41 @@
           for (let d = 0; d < 6; d++) {
             const nk = keyOf(pos.q + DIRS[d][0], pos.r + DIRS[d][1]);
             const nSt = board.get(nk);
-            // 鄰格頂層為鼠婦（鼠婦恆為 1 層，即使該鼠婦正處於暈眩，蚊子仍可複製其能力）
             if (nSt && nSt.length === 1 && nSt[0].type === 'P') return true;
           }
         }
         return false;
       }
 
-      /**
-       * 計算某格作為鼠婦／複製鼠婦蚊子時，所有可搬運的「來源棋子 -> 合法落地空格」對照表
-       */
       function getPillbugCarryMap(board, carrierKey, stunnedPieceId, artPoints) {
         const carryMap = new Map();
         if (!canActAsPillbugCarrier(board, carrierKey, stunnedPieceId)) return carryMap;
-
         const cPos = parseKey(carrierKey);
         const ap = artPoints || findArticulationPoints(board);
 
-        // 先找出所有可放下的相鄰空格（從高 1 降落至高 0，兩共鄰格不可皆 >= 2）
         const validDrops = [];
         for (let d = 0; d < 6; d++) {
           const dk = keyOf(cPos.q + DIRS[d][0], cPos.r + DIRS[d][1]);
           if (board.has(dk)) continue;
-          if (canElevatedStep(board, cPos.q, cPos.r, d, 1, 0)) {
-            validDrops.push(dk);
-          }
+          if (canElevatedStep(board, cPos.q, cPos.r, d, 1, 0)) validDrops.push(dk);
         }
         if (validDrops.length === 0) return carryMap;
 
-        // 檢查 6 個相鄰格是否有可抬起的棋子
         for (let d = 0; d < 6; d++) {
           const tq = cPos.q + DIRS[d][0];
           const tr = cPos.r + DIRS[d][1];
           const tk = keyOf(tq, tr);
           const tSt = board.get(tk);
-          if (!tSt || tSt.length !== 1) continue; // 疊壓中不可搬運
-          if (tSt[0].id === stunnedPieceId) continue; // 暈眩中不可搬運
-          if (ap.has(tk)) continue; // 移開會破壞一巢規則
-
-          // 抬起方向：從 target 朝向 carrier（即反方向 (d + 3) % 6），hFrom=0, hTo=1
+          if (!tSt || tSt.length !== 1) continue;
+          if (tSt[0].id === stunnedPieceId) continue;
+          if (ap.has(tk)) continue;
           const liftDir = (d + 3) % 6;
           if (!canElevatedStep(board, tq, tr, liftDir, 0, 1)) continue;
-
           carryMap.set(tk, validDrops.slice());
         }
-
         return carryMap;
       }
 
-      /**
-       * 取得某格頂層棋子的完整合法普通移動目標
-       */
       function getPieceNormalMoves(board, fromKey, stunnedPieceId, artPoints) {
         const st = board.get(fromKey);
         if (!st || st.length === 0) return [];
@@ -1798,11 +2077,7 @@
         if (!canLeaveByOneHive(board, fromKey, artPoints)) return [];
 
         if (tp.type === 'M') {
-          // 蚊子在蟲群頂部：強制僅能作為甲蟲移動
-          if (st.length >= 2) {
-            return getMovesAsType(board, fromKey, 'B');
-          }
-          // 蚊子在地面：複製所有相鄰頂層棋子（排除其他蚊子）之走法聯集
+          if (st.length >= 2) return getMovesAsType(board, fromKey, 'B');
           const pos = parseKey(fromKey);
           const adjTypes = new Set();
           for (let d = 0; d < 6; d++) {
@@ -1812,27 +2087,20 @@
           if (adjTypes.size === 0) return [];
           const union = new Set();
           for (const t of adjTypes) {
-            const dests = getMovesAsType(board, fromKey, t);
-            for (const dk of dests) union.add(dk);
+            for (const dk of getMovesAsType(board, fromKey, t)) union.add(dk);
           }
           return Array.from(union);
         }
-
         return getMovesAsType(board, fromKey, tp.type);
       }
 
-      /**
-       * 檢查當前玩家是否至少有 1 步合法行動（放棋、普通移動、或鼠婦／蚊子搬運）
-       */
       function hasAnyLegalAction(board, hands, turnsTaken, player, tournamentRule, stunnedPieceId) {
         const hand = hands[player];
         const queenPlaced = hand.Q === 0;
         const mustQueen = !queenPlaced && turnsTaken[player] >= 3;
         const forbidQueen = tournamentRule && turnsTaken[player] === 0;
 
-        // 1. 檢查合法生棋
-        const placements = getLegalPlacements(board, player);
-        if (placements.length > 0) {
+        if (getLegalPlacements(board, player).length > 0) {
           for (const t of ALL_TYPES) {
             if (hand[t] <= 0) continue;
             if (mustQueen && t !== 'Q') continue;
@@ -1840,25 +2108,18 @@
             return true;
           }
         }
-
-        // 2. 檢查合法移動與鼠婦／蚊子搬運（必須已放下蜂后）
         if (queenPlaced) {
           const ap = findArticulationPoints(board);
-          const keys = Array.from(board.keys());
-          for (const k of keys) {
+          for (const k of board.keys()) {
             const tp = topPiece(board, k);
             if (!tp || tp.player !== player) continue;
             if (getPieceNormalMoves(board, k, stunnedPieceId, ap).length > 0) return true;
             if (getPillbugCarryMap(board, k, stunnedPieceId, ap).size > 0) return true;
           }
         }
-
         return false;
       }
 
-      /**
-       * 取得指定玩家蜂后資訊（座標與包圍數）
-       */
       function getQueenInfo(board, player) {
         for (const [k, st] of board.entries()) {
           for (let i = 0; i < st.length; i++) {
@@ -1875,13 +2136,9 @@
         return { key: null, q: 0, r: 0, surround: 0, covered: false };
       }
 
-      /**
-       * 標準化盤面雜湊（平移不變，包含當前回合方與暈眩棋子相對位置）
-       */
       function computePositionHash(board, turn, stunnedPieceId, includeStun) {
         if (board.size === 0) return 'EMPTY|' + turn;
-        let minQ = Infinity;
-        let minR = Infinity;
+        let minQ = Infinity, minR = Infinity;
         const entries = [];
         for (const [k, st] of board.entries()) {
           const pos = parseKey(k);
@@ -1891,29 +2148,38 @@
           let stunMark = '';
           for (let i = 0; i < st.length; i++) {
             code += st[i].player + st[i].type;
-            if (includeStun && stunnedPieceId && st[i].id === stunnedPieceId) {
-              stunMark = '@' + i;
-            }
+            if (includeStun && stunnedPieceId && st[i].id === stunnedPieceId) stunMark = '@' + i;
           }
           entries.push({ q: pos.q, r: pos.r, code: code + stunMark });
         }
         entries.sort((a, b) => (a.q - b.q) || (a.r - b.r));
         let out = turn + '|';
-        for (const e of entries) {
-          out += (e.q - minQ) + ',' + (e.r - minR) + ':' + e.code + ';';
-        }
+        for (const e of entries) out += (e.q - minQ) + ',' + (e.r - minR) + ':' + e.code + ';';
         return out;
       }
 
       /* =========================================================
-         4. 遊戲狀態、設定與競技棋鐘
+         5. 遊戲狀態、模式設定與線上狀態管理
          ========================================================= */
       const config = {
-        expansions: { M: true, L: true, P: true }, // 預設完整競賽 PLM
+        mode: 'offline', // 'online' | 'offline'
+        expansions: { M: true, L: true, P: true },
         tournamentRule: true,
         tabletopFlip: true,
-        timeLimitSec: 0,   // 0=不限時, 300/600/900
-        incrementSec: 5
+        timeLimitSec: 0,
+        incrementSec: 0
+      };
+
+      const online = {
+        roomId: null,
+        roomRef: null,
+        role: null, // 'W' | 'B' | 'spectator'
+        status: 'idle', // 'idle' | 'waiting' | 'playing' | 'finished'
+        presence: { W: false, B: false },
+        appliedMoveCount: 0,
+        lastSyncTurnStartTs: 0,
+        roomData: null,
+        undoModalShownId: null
       };
 
       const state = {
@@ -1932,18 +2198,16 @@
         winner: null,
         winReason: '',
 
-        // 選取與互動狀態
         selectedHandType: null,
         selectedBoardKey: null,
         normalTargets: [],
-        carryMap: new Map(),        // Map<targetKey, string[]>
+        carryMap: new Map(),
         selectedCarryTargetKey: null,
         carryDropTargets: [],
 
-        // 棋鐘
         clocks: { W: 0, B: 0 },
         clockPaused: false,
-        modalOpenCount: 1,          // 啟動時主選單開啟
+        modalOpenCount: 1,
         hasStartedOnce: false
       };
 
@@ -1958,9 +2222,7 @@
       function getVersionLabel() {
         const { M, L, P } = config.expansions;
         for (const k of Object.keys(PRESETS)) {
-          if (PRESETS[k].M === M && PRESETS[k].L === L && PRESETS[k].P === P) {
-            return PRESETS[k].label;
-          }
+          if (PRESETS[k].M === M && PRESETS[k].L === L && PRESETS[k].P === P) return PRESETS[k].label;
         }
         const tags = [];
         if (M) tags.push('M');
@@ -1978,6 +2240,26 @@
         };
       }
 
+      /**
+       * 依目前模式決定上下方分別對應哪一方棋子：
+       * - 同機模式：上方固定黑方 (B)、下方固定白方 (W)
+       * - 線上模式：自己固定在下方、對手固定在上方（觀戰者則白下黑上）
+       */
+      function getBottomSide() {
+        if (config.mode === 'online' && online.role === 'B') return 'B';
+        return 'W';
+      }
+      function getTopSide() {
+        return getBottomSide() === 'W' ? 'B' : 'W';
+      }
+
+      function isMyControlTurn() {
+        if (state.gameOver) return false;
+        if (config.mode === 'offline') return !state.clockPaused;
+        if (online.status !== 'playing') return false;
+        return online.role === state.turn;
+      }
+
       function clearSelection() {
         state.selectedHandType = null;
         state.selectedBoardKey = null;
@@ -1986,6 +2268,26 @@
         state.selectedCarryTargetKey = null;
         state.carryDropTargets = [];
         updateActionBanner();
+      }
+
+      function resetBoardStateOnly() {
+        state.board = new Map();
+        state.hands = { W: createInitialHand(), B: createInitialHand() };
+        state.turn = 'W';
+        state.turnsTaken = { W: 0, B: 0 };
+        state.totalPlies = 0;
+        state.nextPieceUid = 1;
+        state.stunnedPieceId = null;
+        state.consecutivePasses = 0;
+        state.lastMove = null;
+        state.history = [];
+        state.positionCounts = new Map();
+        state.gameOver = false;
+        state.winner = null;
+        state.winReason = '';
+        state.clocks = { W: config.timeLimitSec, B: config.timeLimitSec };
+        state.clockPaused = false;
+        clearSelection();
       }
 
       function saveSnapshot() {
@@ -2026,15 +2328,489 @@
         clearSelection();
       }
 
-      /* ---- 競技棋鐘循環（100ms 精準倒數） ---- */
+      /* =========================================================
+         6. 統一落子核心（支援本地執行與線上重播還原）
+         ========================================================= */
+      function applyActionCore(action, silent) {
+        if (config.mode === 'offline') saveSnapshot();
+        const actingPlayer = state.turn;
+
+        if (action.kind === 'place') {
+          state.hands[actingPlayer][action.pieceType]--;
+          const newPiece = {
+            id: `${actingPlayer}-${action.pieceType}-${state.nextPieceUid++}`,
+            player: actingPlayer,
+            type: action.pieceType
+          };
+          state.board.set(action.toKey, [newPiece]);
+          state.stunnedPieceId = null;
+          state.consecutivePasses = 0;
+          if (!silent) playSound('place');
+        } else if (action.kind === 'move') {
+          const fromSt = state.board.get(action.fromKey);
+          const moved = fromSt.pop();
+          if (fromSt.length === 0) state.board.delete(action.fromKey);
+          let toSt = state.board.get(action.toKey);
+          if (!toSt) { toSt = []; state.board.set(action.toKey, toSt); }
+          toSt.push(moved);
+          state.stunnedPieceId = moved.id;
+          state.consecutivePasses = 0;
+          if (!silent) playSound('move');
+        } else if (action.kind === 'carry') {
+          const fromSt = state.board.get(action.fromKey);
+          const carried = fromSt.pop();
+          if (fromSt.length === 0) state.board.delete(action.fromKey);
+          state.board.set(action.toKey, [carried]);
+          state.stunnedPieceId = carried.id;
+          state.consecutivePasses = 0;
+          if (!silent) playSound('carry');
+        } else if (action.kind === 'pass') {
+          state.stunnedPieceId = null;
+          state.consecutivePasses++;
+          if (!silent) playSound('notify');
+        }
+
+        if (config.mode === 'offline' && config.timeLimitSec > 0 && config.incrementSec > 0) {
+          state.clocks[actingPlayer] += config.incrementSec;
+        }
+
+        state.turnsTaken[actingPlayer]++;
+        state.totalPlies++;
+        state.lastMove = action;
+        state.turn = actingPlayer === 'W' ? 'B' : 'W';
+        clearSelection();
+
+        // 勝負與和局判定
+        const wQ = getQueenInfo(state.board, 'W');
+        const bQ = getQueenInfo(state.board, 'B');
+        if (wQ.surround === 6 && bQ.surround === 6) {
+          return { winner: 'DRAW', reason: '雙方蜂后同時被完全包圍，本局判為和局！' };
+        }
+        if (wQ.surround === 6) {
+          return { winner: 'B', reason: '白方蜂后周圍 6 格已被完全包圍，黑方獲勝！' };
+        }
+        if (bQ.surround === 6) {
+          return { winner: 'W', reason: '黑方蜂后周圍 6 格已被完全包圍，白方獲勝！' };
+        }
+        if (state.consecutivePasses >= 2) {
+          return { winner: 'DRAW', reason: '雙方連續皆無合法步數可走，本局判為和局。' };
+        }
+        const hash = computePositionHash(state.board, state.turn, state.stunnedPieceId, config.expansions.P);
+        const cnt = (state.positionCounts.get(hash) || 0) + 1;
+        state.positionCounts.set(hash, cnt);
+        if (cnt >= 3) {
+          return { winner: 'DRAW', reason: '完全相同的盤面狀態重複出現 3 次，判為和局。' };
+        }
+        return null;
+      }
+
+      function commitPlayerAction(action) {
+        if (state.gameOver) return;
+        document.getElementById('stack-card').classList.remove('show');
+
+        if (config.mode === 'offline') {
+          const result = applyActionCore(action, false);
+          if (result) endGame(result.winner, result.reason);
+          updateAllUI();
+          if (!state.gameOver) checkTurnLegalActions();
+          return;
+        }
+
+        // 線上模式：先本地套用計算結果與更新後棋鐘，再原子化寫入 Firebase
+        if (!online.roomRef || online.role !== state.turn) return;
+        const actingPlayer = state.turn;
+        const nowTs = Date.now();
+        const nextClocks = { ...state.clocks };
+        if (config.timeLimitSec > 0 && config.incrementSec > 0) {
+          nextClocks[actingPlayer] += config.incrementSec;
+        }
+
+        const result = applyActionCore(action, false);
+        state.clocks = nextClocks;
+        online.appliedMoveCount++;
+        online.lastSyncTurnStartTs = nowTs;
+
+        const updates = {};
+        const moveIdx = online.appliedMoveCount - 1;
+        updates[`moves/${moveIdx}`] = action;
+        updates['clocks'] = nextClocks;
+        updates['turnStartTs'] = nowTs;
+        updates['undoRequest'] = null;
+
+        if (result) {
+          updates['status'] = 'finished';
+          updates['result'] = result;
+          endGame(result.winner, result.reason);
+        }
+
+        online.roomRef.update(updates).catch(() => {
+          showToast('同步動作失敗，請檢查網路連線');
+        });
+        updateAllUI();
+        if (!state.gameOver) checkTurnLegalActions();
+      }
+
+      /* =========================================================
+         7. Firebase 線上開房、加入、重連、在線狀態與互動
+         ========================================================= */
+      function updateFirebaseStatusUI() {
+        const dot = document.getElementById('fb-conn-dot');
+        const txt = document.getElementById('fb-conn-text');
+        if (!fbDb) {
+          dot.className = 'presence-dot show offline';
+          txt.textContent = '離線環境（僅可使用同機雙人模式）';
+        } else if (fbConnected) {
+          dot.className = 'presence-dot show online';
+          txt.textContent = '已連線至線上伺服器，可立即開房或加入';
+        } else {
+          dot.className = 'presence-dot show offline';
+          txt.textContent = '正在連線至線上伺服器...';
+        }
+      }
+
+      function detachOnlineRoom() {
+        if (online.roomRef) {
+          online.roomRef.off();
+          if (online.role === 'W' || online.role === 'B') {
+            try { online.roomRef.child(`presence/${online.role}`).set(false); } catch (e) {}
+          }
+        }
+        online.roomId = null;
+        online.roomRef = null;
+        online.role = null;
+        online.status = 'idle';
+        online.presence = { W: false, B: false };
+        online.appliedMoveCount = 0;
+        online.roomData = null;
+        online.undoModalShownId = null;
+        document.getElementById('room-pill').style.display = 'none';
+        document.getElementById('wait-turn-pill').classList.remove('show');
+      }
+
+      function registerOnlinePresence() {
+        if (!online.roomRef || (online.role !== 'W' && online.role !== 'B')) return;
+        const pRef = online.roomRef.child(`presence/${online.role}`);
+        pRef.onDisconnect().set(false);
+        pRef.set(true);
+      }
+
+      function generateRoomCode() {
+        return String(Math.floor(100000 + Math.random() * 900000));
+      }
+
+      function createOnlineRoom(hostSideChoice) {
+        if (!fbDb) {
+          showToast('無法連線至 Firebase，請確認網路狀態');
+          return;
+        }
+        detachOnlineRoom();
+
+        const roomId = generateRoomCode();
+        const hostSide = hostSideChoice === 'R' ? (Math.random() < 0.5 ? 'W' : 'B') : hostSideChoice;
+        const nowTs = Date.now();
+
+        const roomPayload = {
+          createdAt: nowTs,
+          status: 'waiting',
+          config: {
+            expansions: { ...draft.expansions },
+            tournamentRule: draft.tournamentRule,
+            timeLimitSec: draft.timeLimitSec,
+            incrementSec: draft.incrementSec
+          },
+          players: {
+            W: hostSide === 'W' ? CLIENT_ID : null,
+            B: hostSide === 'B' ? CLIENT_ID : null
+          },
+          presence: { W: hostSide === 'W', B: hostSide === 'B' },
+          clocks: { W: draft.timeLimitSec, B: draft.timeLimitSec },
+          turnStartTs: nowTs,
+          moves: null,
+          result: null,
+          undoRequest: null,
+          rematch: { W: false, B: false }
+        };
+
+        const ref = fbDb.ref('rooms/' + roomId);
+        ref.set(roomPayload).then(() => {
+          enterOnlineRoom(roomId, hostSide, roomPayload);
+          closeModal('menu-modal');
+          openWaitingModal(roomId, hostSide);
+        }).catch(() => {
+          showToast('建立房間失敗，請檢查 Firebase 資料庫規則或網路');
+        });
+      }
+
+      function joinOnlineRoom(rawCode) {
+        if (!fbDb) {
+          showToast('無法連線至 Firebase，請確認網路狀態');
+          return;
+        }
+        const roomId = String(rawCode || '').replace(/\D/g, '').slice(0, 6);
+        if (roomId.length !== 6) {
+          showToast('請輸入正確的 6 位數房號');
+          return;
+        }
+
+        const ref = fbDb.ref('rooms/' + roomId);
+        ref.once('value').then((snap) => {
+          const data = snap.val();
+          if (!data) {
+            showToast(`找不到房號 ${roomId}，請確認房號是否正確`);
+            return;
+          }
+
+          detachOnlineRoom();
+          const players = data.players || {};
+          let role = 'spectator';
+
+          if (players.W === CLIENT_ID) {
+            role = 'W';
+          } else if (players.B === CLIENT_ID) {
+            role = 'B';
+          } else if (!players.W) {
+            role = 'W';
+          } else if (!players.B) {
+            role = 'B';
+          }
+
+          const updates = {};
+          if (role === 'W' && players.W !== CLIENT_ID) updates['players/W'] = CLIENT_ID;
+          if (role === 'B' && players.B !== CLIENT_ID) updates['players/B'] = CLIENT_ID;
+
+          const bothPresent = (role === 'W' || Boolean(players.W)) && (role === 'B' || Boolean(players.B));
+          if (bothPresent && data.status === 'waiting') {
+            updates['status'] = 'playing';
+            updates['turnStartTs'] = Date.now();
+          }
+
+          const proceed = () => {
+            closeModal('menu-modal');
+            enterOnlineRoom(roomId, role, data);
+            if (role === 'spectator') showToast('房間已滿，已以「觀戰者」身分進入');
+            else if (data.status === 'waiting' && !bothPresent) openWaitingModal(roomId, role);
+            else showToast(`已進入房號 ${roomId}（你是${role === 'W' ? '白方先手' : '黑方後手'}）`);
+          };
+
+          if (Object.keys(updates).length > 0) {
+            ref.update(updates).then(proceed).catch(() => showToast('加入房間失敗'));
+          } else {
+            proceed();
+          }
+        }).catch(() => {
+          showToast('讀取房間失敗，請檢查網路連線');
+        });
+      }
+
+      function enterOnlineRoom(roomId, role, initialData) {
+        config.mode = 'online';
+        config.tabletopFlip = false; // 線上模式固定不倒置
+
+        const rc = (initialData && initialData.config) || {};
+        config.expansions = rc.expansions ? { ...rc.expansions } : { M: true, L: true, P: true };
+        config.tournamentRule = rc.tournamentRule !== undefined ? rc.tournamentRule : true;
+        config.timeLimitSec = rc.timeLimitSec || 0;
+        config.incrementSec = rc.incrementSec || 0;
+
+        online.roomId = roomId;
+        online.roomRef = fbDb.ref('rooms/' + roomId);
+        online.role = role;
+        online.appliedMoveCount = 0;
+        online.undoModalShownId = null;
+
+        state.hasStartedOnce = true;
+        resetBoardStateOnly();
+        document.getElementById('btn-close-menu').style.display = 'inline-flex';
+        document.getElementById('room-pill-code').textContent = roomId;
+        document.getElementById('room-pill').style.display = 'inline-flex';
+        applyFlipClass();
+
+        // 更新網址列參數方便分享（不重新載入頁面）
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('room', roomId);
+          window.history.replaceState({}, '', url.toString());
+        } catch (e) {}
+
+        registerOnlinePresence();
+
+        online.roomRef.on('value', (snap) => {
+          const data = snap.val();
+          if (!data) return;
+          handleOnlineRoomSnapshot(data);
+        });
+      }
+
+      function handleOnlineRoomSnapshot(data) {
+        online.roomData = data;
+        const prevStatus = online.status;
+        online.status = data.status || 'waiting';
+        online.presence = {
+          W: Boolean(data.presence && data.presence.W),
+          B: Boolean(data.presence && data.presence.B)
+        };
+
+        // 同步角色（例如再來一局互換先後手後）
+        if (data.players) {
+          if (data.players.W === CLIENT_ID) online.role = 'W';
+          else if (data.players.B === CLIENT_ID) online.role = 'B';
+          else online.role = 'spectator';
+        }
+
+        // 對手加入 -> 自動關閉等待彈窗並開局
+        if (prevStatus === 'waiting' && online.status === 'playing') {
+          closeModal('waiting-modal');
+          playSound('notify');
+          showToast('對手已加入，對局開始！');
+          resetCamera();
+        }
+
+        // 讀取 moves 陣列
+        const movesArr = Array.isArray(data.moves) ? data.moves : (data.moves ? Object.values(data.moves) : []);
+
+        // 若遠端步數少於本地（悔棋或重開）-> 完整重播還原
+        if (movesArr.length < online.appliedMoveCount) {
+          resetBoardStateOnly();
+          online.appliedMoveCount = 0;
+          closeModal('gameover-modal');
+          for (let i = 0; i < movesArr.length; i++) {
+            applyActionCore(movesArr[i], true);
+          }
+          online.appliedMoveCount = movesArr.length;
+          if (movesArr.length === 0) resetCamera();
+        } else if (movesArr.length > online.appliedMoveCount) {
+          // 補齊尚未套用的新步數（斷線重連時一次補齊，平時一次 1 步）
+          const isCatchUp = (movesArr.length - online.appliedMoveCount) > 1;
+          for (let i = online.appliedMoveCount; i < movesArr.length; i++) {
+            applyActionCore(movesArr[i], isCatchUp);
+          }
+          online.appliedMoveCount = movesArr.length;
+          if (isCatchUp) resetCamera();
+        }
+
+        // 同步棋鐘剩餘時間（扣除當前已流逝秒數）
+        if (data.clocks && config.timeLimitSec > 0) {
+          const baseW = Number(data.clocks.W) || 0;
+          const baseB = Number(data.clocks.B) || 0;
+          online.lastSyncTurnStartTs = data.turnStartTs || Date.now();
+          let elapsed = 0;
+          if (online.status === 'playing' && !data.result) {
+            elapsed = Math.max(0, (Date.now() - online.lastSyncTurnStartTs) / 1000);
+          }
+          state.clocks.W = state.turn === 'W' ? Math.max(0, baseW - elapsed) : baseW;
+          state.clocks.B = state.turn === 'B' ? Math.max(0, baseB - elapsed) : baseB;
+        }
+
+        // 同步勝負結果（包含投降、超時、正常圍死）
+        if (data.status === 'finished' && data.result && !state.gameOver) {
+          endGame(data.result.winner, data.result.reason);
+        }
+
+        // 處理對手發起的悔棋請求
+        if (data.undoRequest && data.undoRequest.from !== online.role && (online.role === 'W' || online.role === 'B')) {
+          if (online.undoModalShownId !== data.undoRequest.id) {
+            online.undoModalShownId = data.undoRequest.id;
+            playSound('notify');
+            showConfirmModal(
+              '↩️',
+              '對手請求悔棋',
+              '對手希望能退回上一手棋，你是否同意？',
+              '同意悔棋',
+              '拒絕',
+              () => {
+                // 同意：從遠端 moves 移除最後一步並恢復時間
+                const trimmed = movesArr.slice(0, Math.max(0, movesArr.length - 1));
+                online.roomRef.update({
+                  moves: trimmed.length > 0 ? trimmed : null,
+                  undoRequest: null,
+                  turnStartTs: Date.now()
+                });
+              },
+              () => {
+                online.roomRef.update({ undoRequest: null });
+              }
+            );
+          }
+        }
+
+        // 處理再來一局雙方確認狀態
+        if (state.gameOver && data.rematch) {
+          const rmStatusEl = document.getElementById('go-rematch-status');
+          const myReady = online.role === 'W' ? data.rematch.W : (online.role === 'B' ? data.rematch.B : false);
+          const oppReady = online.role === 'W' ? data.rematch.B : (online.role === 'B' ? data.rematch.W : false);
+          if (myReady && !oppReady) {
+            rmStatusEl.textContent = '已送出再來一局請求，等待對手確認...';
+            rmStatusEl.style.display = 'block';
+          } else if (!myReady && oppReady) {
+            rmStatusEl.textContent = '對手已準備好再來一局！點擊「再來一局」立即互換先後手開戰';
+            rmStatusEl.style.display = 'block';
+          } else {
+            rmStatusEl.style.display = 'none';
+          }
+
+          // 雙方皆同意 -> 房主（原本的白方）負責執行互換先後手與重置
+          if (data.rematch.W && data.rematch.B && online.role === 'W') {
+            online.roomRef.update({
+              status: 'playing',
+              players: { W: data.players.B, B: data.players.W },
+              presence: { W: online.presence.B, B: online.presence.W },
+              clocks: { W: config.timeLimitSec, B: config.timeLimitSec },
+              turnStartTs: Date.now(),
+              moves: null,
+              result: null,
+              undoRequest: null,
+              rematch: { W: false, B: false }
+            });
+          }
+        }
+
+        updateAllUI();
+        if (!state.gameOver && online.status === 'playing') {
+          checkTurnLegalActions();
+        }
+      }
+
+      function openWaitingModal(roomId, hostSide) {
+        document.getElementById('wait-code-display').textContent = roomId;
+        document.getElementById('wait-room-info').textContent =
+          `你是【${hostSide === 'W' ? '白方（先手）' : '黑方（後手）'}】· ${getVersionLabel()}`;
+        openModal('waiting-modal');
+      }
+
+      function copyTextSafe(text, successMsg) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(successMsg);
+        } catch (e) {
+          showToast('複製失敗，請手動選取房號');
+        }
+      }
+
+      function getInviteUrl() {
+        const base = window.location.href.split('?')[0].split('#')[0];
+        return `${base}?room=${online.roomId}`;
+      }
+
+      /* =========================================================
+         8. 競技棋鐘循環（100ms 倒數）
+         ========================================================= */
       let lastTickTs = performance.now();
       setInterval(() => {
         const now = performance.now();
         const dt = (now - lastTickTs) / 1000;
         lastTickTs = now;
 
-        if (config.timeLimitSec <= 0) return;
-        if (!state.hasStartedOnce || state.gameOver || state.clockPaused || state.modalOpenCount > 0) return;
+        if (config.timeLimitSec <= 0 || !state.hasStartedOnce || state.gameOver) return;
+        if (config.mode === 'offline' && (state.clockPaused || state.modalOpenCount > 0)) return;
+        if (config.mode === 'online' && online.status !== 'playing') return;
 
         state.clocks[state.turn] = Math.max(0, state.clocks[state.turn] - dt);
         renderClocks();
@@ -2042,61 +2818,55 @@
         if (state.clocks[state.turn] <= 0) {
           const winner = state.turn === 'W' ? 'B' : 'W';
           const loserName = state.turn === 'W' ? '白方' : '黑方';
-          endGame(winner, `${loserName}競技棋鐘已歸零超時，判對手獲勝！`);
+          const reason = `${loserName}競技棋鐘已歸零超時，判對手獲勝！`;
+          if (config.mode === 'offline') {
+            endGame(winner, reason);
+          } else if (online.roomRef && (online.role === 'W' || online.role === 'B')) {
+            online.roomRef.update({ status: 'finished', result: { winner, reason } });
+          }
         }
       }, 100);
 
       function formatClock(sec) {
         const clamped = Math.max(0, sec);
-        if (clamped < 20) {
-          return clamped.toFixed(1) + 's';
-        }
+        if (clamped < 20) return clamped.toFixed(1) + 's';
         const total = Math.ceil(clamped);
-        const m = Math.floor(total / 60);
-        const s = total % 60;
-        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
       }
 
       function renderClocks() {
         const timed = config.timeLimitSec > 0;
-        for (const side of ['W', 'B']) {
-          const el = document.getElementById(side === 'W' ? 'w-clock' : 'b-clock');
-          if (!timed) {
-            el.classList.add('hidden');
-            continue;
-          }
-          el.classList.remove('hidden');
-          const sec = state.clocks[side];
-          el.textContent = (state.clockPaused ? '⏸ ' : '') + formatClock(sec);
-          const isRunning = !state.gameOver && !state.clockPaused && state.turn === side;
-          el.classList.toggle('running', isRunning && sec >= 30);
-          el.classList.toggle('low-time', isRunning && sec < 30);
+        const slots = [
+          { el: document.getElementById('top-clock'), side: getTopSide() },
+          { el: document.getElementById('bottom-clock'), side: getBottomSide() }
+        ];
+        for (const s of slots) {
+          if (!timed) { s.el.classList.add('hidden'); continue; }
+          s.el.classList.remove('hidden');
+          const sec = state.clocks[s.side];
+          const paused = config.mode === 'offline' && state.clockPaused;
+          s.el.textContent = (paused ? '⏸ ' : '') + formatClock(sec);
+          const isRunning = !state.gameOver && !paused && state.turn === s.side &&
+            (config.mode === 'offline' || online.status === 'playing');
+          s.el.classList.toggle('running', isRunning && sec >= 30);
+          s.el.classList.toggle('low-time', isRunning && sec < 30);
         }
       }
 
       /* =========================================================
-         5. 回合推進、執行動作與勝負判定
+         9. 同機開局、強制 Pass 與勝負彈窗
          ========================================================= */
-      function startNewMatch() {
-        state.board = new Map();
-        state.hands = { W: createInitialHand(), B: createInitialHand() };
-        state.turn = 'W';
-        state.turnsTaken = { W: 0, B: 0 };
-        state.totalPlies = 0;
-        state.nextPieceUid = 1;
-        state.stunnedPieceId = null;
-        state.consecutivePasses = 0;
-        state.lastMove = null;
-        state.history = [];
-        state.positionCounts = new Map();
-        state.gameOver = false;
-        state.winner = null;
-        state.winReason = '';
-        state.clocks = { W: config.timeLimitSec, B: config.timeLimitSec };
-        state.clockPaused = false;
-        state.hasStartedOnce = true;
-        clearSelection();
+      function startOfflineMatch() {
+        detachOnlineRoom();
+        config.mode = 'offline';
+        config.expansions = { ...draft.expansions };
+        config.tournamentRule = draft.tournamentRule;
+        config.tabletopFlip = draft.tabletopFlip;
+        config.timeLimitSec = draft.timeLimitSec;
+        config.incrementSec = draft.incrementSec;
 
+        state.hasStartedOnce = true;
+        resetBoardStateOnly();
         document.getElementById('gameover-modal').classList.remove('open');
         document.getElementById('pause-overlay').classList.remove('show');
         document.getElementById('stack-card').classList.remove('show');
@@ -2108,100 +2878,21 @@
         checkTurnLegalActions();
       }
 
-      function executeAction(action) {
-        if (state.gameOver) return;
-        saveSnapshot();
-
-        const actingPlayer = state.turn;
-
-        if (action.kind === 'place') {
-          state.hands[actingPlayer][action.pieceType]--;
-          const newPiece = {
-            id: `${actingPlayer}-${action.pieceType}-${state.nextPieceUid++}`,
-            player: actingPlayer,
-            type: action.pieceType
-          };
-          state.board.set(action.toKey, [newPiece]);
-          state.stunnedPieceId = null; // 放置新棋不造成暈眩
-          state.consecutivePasses = 0;
-        } else if (action.kind === 'move') {
-          const fromSt = state.board.get(action.fromKey);
-          const moved = fromSt.pop();
-          if (fromSt.length === 0) state.board.delete(action.fromKey);
-          let toSt = state.board.get(action.toKey);
-          if (!toSt) {
-            toSt = [];
-            state.board.set(action.toKey, toSt);
-          }
-          toSt.push(moved);
-          state.stunnedPieceId = moved.id; // 移動後進入暈眩追蹤
-          state.consecutivePasses = 0;
-        } else if (action.kind === 'carry') {
-          const fromSt = state.board.get(action.fromKey);
-          const carried = fromSt.pop();
-          if (fromSt.length === 0) state.board.delete(action.fromKey);
-          state.board.set(action.toKey, [carried]);
-          state.stunnedPieceId = carried.id; // 被搬運的棋子進入暈眩
-          state.consecutivePasses = 0;
-        } else if (action.kind === 'pass') {
-          state.stunnedPieceId = null; // Pass 清空暈眩
-          state.consecutivePasses++;
-        }
-
-        // 加秒（Fischer Increment）
-        if (config.timeLimitSec > 0 && config.incrementSec > 0) {
-          state.clocks[actingPlayer] += config.incrementSec;
-        }
-
-        state.turnsTaken[actingPlayer]++;
-        state.totalPlies++;
-        state.lastMove = action;
-        state.turn = actingPlayer === 'W' ? 'B' : 'W';
-        clearSelection();
-        document.getElementById('stack-card').classList.remove('show');
-
-        // 勝負與和局判定
-        const wQ = getQueenInfo(state.board, 'W');
-        const bQ = getQueenInfo(state.board, 'B');
-
-        if (wQ.surround === 6 && bQ.surround === 6) {
-          endGame('DRAW', '雙方蜂后同時被完全包圍，本局判為和局！');
-        } else if (wQ.surround === 6) {
-          endGame('B', '白方蜂后周圍 6 格已被完全包圍，黑方獲勝！');
-        } else if (bQ.surround === 6) {
-          endGame('W', '黑方蜂后周圍 6 格已被完全包圍，白方獲勝！');
-        } else if (state.consecutivePasses >= 2) {
-          endGame('DRAW', '雙方連續皆無合法步數可走，本局判為和局。');
-        } else {
-          const hash = computePositionHash(state.board, state.turn, state.stunnedPieceId, config.expansions.P);
-          const cnt = (state.positionCounts.get(hash) || 0) + 1;
-          state.positionCounts.set(hash, cnt);
-          if (cnt >= 3) {
-            endGame('DRAW', '完全相同的盤面狀態重複出現 3 次，判為和局。');
-          }
-        }
-
-        updateAllUI();
-        if (!state.gameOver) {
-          checkTurnLegalActions();
-        }
-      }
-
       function checkTurnLegalActions() {
         const banner = document.getElementById('pass-banner');
+        // 線上模式只對輪到自己的玩家跳出 Pass 確認
+        if (config.mode === 'online' && online.role !== state.turn) {
+          banner.classList.remove('show');
+          return;
+        }
         const canAct = hasAnyLegalAction(
-          state.board,
-          state.hands,
-          state.turnsTaken,
-          state.turn,
-          config.tournamentRule,
-          state.stunnedPieceId
+          state.board, state.hands, state.turnsTaken, state.turn,
+          config.tournamentRule, state.stunnedPieceId
         );
-
         if (!canAct) {
           const sideName = state.turn === 'W' ? '白方' : '黑方';
-          document.getElementById('pass-text').textContent = `${sideName}目前無任何合法放棋、移動或搬運步數，必須跳過此回合。`;
-          banner.classList.toggle('flipped-popup', state.turn === 'B' && config.tabletopFlip);
+          document.getElementById('pass-text').textContent = `${sideName}目前無任何合法步數，必須跳過此回合。`;
+          banner.classList.toggle('flipped-popup', config.mode === 'offline' && state.turn === 'B' && config.tabletopFlip);
           banner.classList.add('show');
         } else {
           banner.classList.remove('show');
@@ -2213,16 +2904,18 @@
         state.winner = winner;
         state.winReason = reason;
         document.getElementById('pass-banner').classList.remove('show');
+        playSound('win');
 
         document.getElementById('go-emoji').textContent = winner === 'DRAW' ? '🤝' : '🏆';
         document.getElementById('go-title').textContent =
           winner === 'DRAW' ? '平手和局' : (winner === 'W' ? '白方獲勝！' : '黑方獲勝！');
         document.getElementById('go-desc').textContent = reason;
+        document.getElementById('go-rematch-status').style.display = 'none';
         openModal('gameover-modal');
       }
 
       /* =========================================================
-         6. 使用者觸控互動邏輯（手牌 / 棋盤 / 鼠婦兩段搬運 / 疊壓檢視）
+         10. 使用者觸控互動（手牌 / 棋盤 / 鼠婦搬運 / 疊壓檢視）
          ========================================================= */
       let toastTimer = null;
       function showToast(msg) {
@@ -2230,7 +2923,7 @@
         el.textContent = msg;
         el.classList.add('show');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
       }
 
       function updateActionBanner() {
@@ -2242,35 +2935,27 @@
           banner.classList.remove('show');
           return;
         }
-
-        banner.classList.toggle('top-facing', state.turn === 'B' && config.tabletopFlip);
+        banner.classList.toggle('top-facing', config.mode === 'offline' && state.turn === 'B' && config.tabletopFlip);
 
         if (state.selectedCarryTargetKey) {
           const tp = topPiece(state.board, state.selectedCarryTargetKey);
-          const colorName = tp.player === 'W' ? '白' : '黑';
-          textEl.textContent = `請點擊紫色空格放下【${colorName}${PIECE_INFO[tp.type].name}】`;
+          textEl.textContent = `點紫色空格放下【${tp.player === 'W' ? '白' : '黑'}${PIECE_INFO[tp.type].name}】`;
           backBtn.style.display = 'inline-block';
         } else {
           const carrier = topPiece(state.board, state.selectedBoardKey);
           const cName = PIECE_INFO[carrier.type].name;
-          if (state.normalTargets.length > 0) {
-            textEl.textContent = `已選${cName}：點綠格移動，或點紫框棋子發動搬運`;
-          } else {
-            textEl.textContent = `${cName}無法移動，可點紫框棋子發動搬運`;
-          }
+          textEl.textContent = state.normalTargets.length > 0
+            ? `已選${cName}：點綠格移動，或點紫框棋子發動搬運`
+            : `${cName}無法移動，可點紫框棋子發動搬運`;
           backBtn.style.display = 'none';
         }
-
         banner.classList.add('show');
       }
 
       function showStackInspector(key) {
         const st = state.board.get(key);
         const card = document.getElementById('stack-card');
-        if (!st || st.length <= 1) {
-          card.classList.remove('show');
-          return;
-        }
+        if (!st || st.length <= 1) { card.classList.remove('show'); return; }
         const list = document.getElementById('stack-list');
         list.innerHTML = '';
         for (let i = st.length - 1; i >= 0; i--) {
@@ -2278,10 +2963,9 @@
           const isTop = i === st.length - 1;
           const row = document.createElement('div');
           row.className = 'stack-row' + (isTop ? ' top-layer' : '');
-          const sideTxt = p.player === 'W' ? '白' : '黑';
           const stunTxt = (config.expansions.P && p.id === state.stunnedPieceId) ? ' ⚡' : '';
           row.innerHTML = `
-            <span>${st.length - i}. ${sideTxt}${PIECE_INFO[p.type].name}${stunTxt}</span>
+            <span>${st.length - i}. ${p.player === 'W' ? '白' : '黑'}${PIECE_INFO[p.type].name}${stunTxt}</span>
             <span class="layer-tag">${isTop ? '頂層' : `第 ${st.length - i} 層`}</span>
           `;
           list.appendChild(row);
@@ -2290,7 +2974,11 @@
       }
 
       function onHandPieceTap(player, type) {
-        if (state.gameOver || state.clockPaused) return;
+        if (!isMyControlTurn()) {
+          if (config.mode === 'online' && online.role === 'spectator') showToast('觀戰模式僅供觀看，無法操作');
+          else if (config.mode === 'online') showToast('目前輪到對手行動，請稍候');
+          return;
+        }
         if (player !== state.turn) {
           showToast(`目前輪到${state.turn === 'W' ? '白方' : '黑方'}行動`);
           return;
@@ -2307,10 +2995,7 @@
         }
 
         if (state.selectedHandType === type) {
-          clearSelection();
-          renderHands();
-          renderBoard();
-          return;
+          clearSelection(); renderHands(); renderBoard(); return;
         }
 
         const placements = getLegalPlacements(state.board, player);
@@ -2328,78 +3013,55 @@
 
       function onBoardHexTap(key) {
         const st = state.board.get(key);
-        if (st && st.length > 1) {
-          showStackInspector(key);
-        } else {
-          document.getElementById('stack-card').classList.remove('show');
-        }
+        if (st && st.length > 1) showStackInspector(key);
+        else document.getElementById('stack-card').classList.remove('show');
 
-        if (state.gameOver || state.clockPaused) return;
+        if (!isMyControlTurn()) return;
 
-        // 情況 A：正處於鼠婦／蚊子「挑選搬運落點」階段，允許點另一個紫框棋子切換對象
         if (state.selectedCarryTargetKey) {
           if (key === state.selectedCarryTargetKey) {
             state.selectedCarryTargetKey = null;
             state.carryDropTargets = [];
-            updateActionBanner();
-            renderBoard();
-            return;
+            updateActionBanner(); renderBoard(); return;
           }
           if (state.carryMap.has(key)) {
             state.selectedCarryTargetKey = key;
             state.carryDropTargets = state.carryMap.get(key);
-            updateActionBanner();
-            renderBoard();
-            return;
+            updateActionBanner(); renderBoard(); return;
           }
         }
 
-        // 情況 B：已選定鼠婦／蚊子，玩家點擊了亮紫框的可搬運棋子（敵我皆可）
         if (state.selectedBoardKey && state.carryMap.has(key)) {
           state.selectedCarryTargetKey = key;
           state.carryDropTargets = state.carryMap.get(key);
-          updateActionBanner();
-          renderBoard();
-          return;
+          updateActionBanner(); renderBoard(); return;
         }
 
-        // 情況 C：該有棋格本身是合法移動目標（甲蟲／升空蚊子爬頂）
         if (state.selectedBoardKey && !state.selectedCarryTargetKey && state.normalTargets.includes(key)) {
           const mover = topPiece(state.board, state.selectedBoardKey);
-          executeAction({
-            kind: 'move',
-            player: state.turn,
-            pieceType: mover.type,
-            fromKey: state.selectedBoardKey,
-            toKey: key
+          commitPlayerAction({
+            kind: 'move', player: state.turn, pieceType: mover.type,
+            fromKey: state.selectedBoardKey, toKey: key
           });
           return;
         }
 
-        // 情況 D：點選棋盤上的己方頂層棋子
         const tp = topPiece(state.board, key);
         if (!tp) return;
         if (tp.player !== state.turn) {
           showToast(`這是對手棋子，目前輪到${state.turn === 'W' ? '白方' : '黑方'}`);
           return;
         }
-
         if (state.hands[state.turn].Q > 0) {
           showToast('尚未放下己方蜂后，禁止移動或發動特殊能力');
           return;
         }
-
         if (state.selectedBoardKey === key && !state.selectedCarryTargetKey) {
-          clearSelection();
-          renderBoard();
-          return;
+          clearSelection(); renderBoard(); return;
         }
-
         if (tp.id === state.stunnedPieceId) {
           showToast('暈眩狀態（⚡）：上一回合剛移動或被搬運，本回合不可行動');
-          clearSelection();
-          renderBoard();
-          return;
+          clearSelection(); renderBoard(); return;
         }
 
         const ap = findArticulationPoints(state.board);
@@ -2407,16 +3069,9 @@
         const carryMap = getPillbugCarryMap(state.board, key, state.stunnedPieceId, ap);
 
         if (normalMoves.length === 0 && carryMap.size === 0) {
-          if (!canLeaveByOneHive(state.board, key, ap)) {
-            showToast('一巢規則鎖定：移開此棋子會導致蟲群斷裂');
-          } else if (tp.type === 'M' && st.length === 1) {
-            showToast('蚊子目前無可複製對象或受地形阻擋');
-          } else {
-            showToast('此棋子受窄門或地形阻擋，目前無合法行動');
-          }
-          clearSelection();
-          renderBoard();
-          return;
+          if (!canLeaveByOneHive(state.board, key, ap)) showToast('一巢規則鎖定：移開此棋子會導致蟲群斷裂');
+          else showToast('此棋子受窄門或地形阻擋，目前無合法行動');
+          clearSelection(); renderBoard(); return;
         }
 
         clearSelection();
@@ -2429,83 +3084,110 @@
       }
 
       function onEmptyTargetTap(toKey) {
-        if (state.gameOver || state.clockPaused) return;
+        if (!isMyControlTurn()) return;
 
-        // 鼠婦／蚊子搬運落點
         if (state.selectedCarryTargetKey && state.carryDropTargets.includes(toKey)) {
           const targetPiece = topPiece(state.board, state.selectedCarryTargetKey);
-          executeAction({
-            kind: 'carry',
-            player: state.turn,
-            carrierKey: state.selectedBoardKey,
-            fromKey: state.selectedCarryTargetKey,
-            toKey,
-            pieceType: targetPiece.type,
-            targetPlayer: targetPiece.player
+          commitPlayerAction({
+            kind: 'carry', player: state.turn, carrierKey: state.selectedBoardKey,
+            fromKey: state.selectedCarryTargetKey, toKey,
+            pieceType: targetPiece.type, targetPlayer: targetPiece.player
           });
           return;
         }
-
-        // 手牌生棋
         if (state.selectedHandType) {
-          executeAction({
-            kind: 'place',
-            player: state.turn,
-            pieceType: state.selectedHandType,
-            toKey
+          commitPlayerAction({
+            kind: 'place', player: state.turn, pieceType: state.selectedHandType, toKey
           });
           return;
         }
-
-        // 普通移動
         if (state.selectedBoardKey && state.normalTargets.includes(toKey)) {
           const mover = topPiece(state.board, state.selectedBoardKey);
-          executeAction({
-            kind: 'move',
-            player: state.turn,
-            pieceType: mover.type,
-            fromKey: state.selectedBoardKey,
-            toKey
+          commitPlayerAction({
+            kind: 'move', player: state.turn, pieceType: mover.type,
+            fromKey: state.selectedBoardKey, toKey
           });
         }
       }
 
       /* =========================================================
-         7. UI 與 SVG 棋盤渲染
+         11. UI 與 SVG 渲染
          ========================================================= */
       function applyFlipClass() {
-        document.getElementById('top-tray').classList.toggle('tabletop-flipped', config.tabletopFlip);
-        document.getElementById('fab-flip').classList.toggle('active', config.tabletopFlip);
+        const flipped = config.mode === 'offline' && config.tabletopFlip;
+        document.getElementById('top-tray').classList.toggle('tabletop-flipped', flipped);
+        document.getElementById('fab-flip').classList.toggle('active', flipped);
+        document.getElementById('fab-flip').classList.toggle('hidden', config.mode === 'online');
+        document.getElementById('fab-surrender').classList.toggle('hidden',
+          config.mode !== 'online' || online.role === 'spectator');
         updateActionBanner();
-        const passBanner = document.getElementById('pass-banner');
-        if (passBanner.classList.contains('show')) {
-          passBanner.classList.toggle('flipped-popup', state.turn === 'B' && config.tabletopFlip);
-        }
       }
 
       function updateAllUI() {
+        const topSide = getTopSide();
+        const botSide = getBottomSide();
+
         document.getElementById('ver-badge').textContent = getVersionLabel();
         document.getElementById('ply-badge').textContent = `第 ${state.totalPlies + 1} 手`;
 
-        // 當前回合發光邊框
-        document.getElementById('top-tray').classList.toggle('active-turn', !state.gameOver && state.turn === 'B');
-        document.getElementById('bottom-tray').classList.toggle('active-turn', !state.gameOver && state.turn === 'W');
+        // 上下方標籤與圓點
+        const isOnline = config.mode === 'online';
+        const sideLabel = (s) => {
+          const base = s === 'W' ? '白方' : '黑方';
+          if (!isOnline) return base;
+          if (online.role === 'spectator') return base;
+          return online.role === s ? `${base}（你）` : `${base}（對手）`;
+        };
+
+        document.getElementById('top-side-dot').className = 'side-dot ' + (topSide === 'W' ? 'white' : 'black');
+        document.getElementById('bottom-side-dot').className = 'side-dot ' + (botSide === 'W' ? 'white' : 'black');
+        document.getElementById('top-player-name').textContent = sideLabel(topSide);
+        document.getElementById('bottom-player-name').textContent = sideLabel(botSide);
+
+        // 線上在線狀態圓點
+        const topPres = document.getElementById('top-presence');
+        const botPres = document.getElementById('bottom-presence');
+        topPres.className = 'presence-dot' + (isOnline ? (' show ' + (online.presence[topSide] ? 'online' : 'offline')) : '');
+        botPres.className = 'presence-dot' + (isOnline ? (' show ' + (online.presence[botSide] ? 'online' : 'offline')) : '');
+
+        // 當前回合發光
+        document.getElementById('top-tray').classList.toggle('active-turn', !state.gameOver && state.turn === topSide);
+        document.getElementById('bottom-tray').classList.toggle('active-turn', !state.gameOver && state.turn === botSide);
+
+        // 等待對手落子提示
+        const waitPill = document.getElementById('wait-turn-pill');
+        if (isOnline && online.status === 'playing' && !state.gameOver && online.role !== state.turn) {
+          waitPill.textContent = online.role === 'spectator'
+            ? `👀 觀戰中 · 輪到${state.turn === 'W' ? '白方' : '黑方'}`
+            : '⏳ 等待對手落子...';
+          waitPill.classList.add('show');
+        } else {
+          waitPill.classList.remove('show');
+        }
 
         // 雙方蜂后包圍數
-        const wQ = getQueenInfo(state.board, 'W');
-        const bQ = getQueenInfo(state.board, 'B');
-        document.getElementById('w-surround').textContent = `${wQ.surround}/6`;
-        document.getElementById('b-surround').textContent = `${bQ.surround}/6`;
-        document.getElementById('w-queen-chip').classList.toggle('danger', wQ.surround >= 4);
-        document.getElementById('b-queen-chip').classList.toggle('danger', bQ.surround >= 4);
+        const topQ = getQueenInfo(state.board, topSide);
+        const botQ = getQueenInfo(state.board, botSide);
+        document.getElementById('top-queen-label').textContent = topSide === 'W' ? '白后' : '黑后';
+        document.getElementById('bottom-queen-label').textContent = botSide === 'W' ? '白后' : '黑后';
+        document.getElementById('top-surround').textContent = `${topQ.surround}/6`;
+        document.getElementById('bottom-surround').textContent = `${botQ.surround}/6`;
+        document.getElementById('top-queen-chip').classList.toggle('danger', topQ.surround >= 4);
+        document.getElementById('bottom-queen-chip').classList.toggle('danger', botQ.surround >= 4);
 
         // 第 4 手必下蜂后警示
-        const wMustQ = !state.gameOver && state.turn === 'W' && state.hands.W.Q > 0 && state.turnsTaken.W >= 3;
-        const bMustQ = !state.gameOver && state.turn === 'B' && state.hands.B.Q > 0 && state.turnsTaken.B >= 3;
-        document.getElementById('w-queen-warn').classList.toggle('show', wMustQ);
-        document.getElementById('b-queen-warn').classList.toggle('show', bMustQ);
+        const topMustQ = !state.gameOver && state.turn === topSide && state.hands[topSide].Q > 0 && state.turnsTaken[topSide] >= 3;
+        const botMustQ = !state.gameOver && state.turn === botSide && state.hands[botSide].Q > 0 && state.turnsTaken[botSide] >= 3;
+        document.getElementById('top-queen-warn').classList.toggle('show', topMustQ);
+        document.getElementById('bottom-queen-warn').classList.toggle('show', botMustQ);
 
-        document.getElementById('fab-undo').disabled = state.history.length === 0;
+        // 悔棋按鈕可用性
+        const undoBtn = document.getElementById('fab-undo');
+        if (isOnline) {
+          undoBtn.disabled = state.gameOver || online.status !== 'playing' || online.role === 'spectator' || state.totalPlies === 0;
+        } else {
+          undoBtn.disabled = state.history.length === 0;
+        }
 
         renderClocks();
         renderHands();
@@ -2514,45 +3196,47 @@
 
       function renderHands() {
         const activeTypes = getActiveTypes();
-        for (const player of ['W', 'B']) {
-          const strip = document.getElementById(player === 'W' ? 'white-hand' : 'black-hand');
-          strip.innerHTML = '';
+        const slots = [
+          { el: document.getElementById('top-hand'), player: getTopSide() },
+          { el: document.getElementById('bottom-hand'), player: getBottomSide() }
+        ];
 
-          const isMyTurn = !state.gameOver && state.turn === player;
-          const mustQueen = isMyTurn && state.hands[player].Q > 0 && state.turnsTaken[player] >= 3;
-          const forbidQueen = isMyTurn && config.tournamentRule && state.turnsTaken[player] === 0;
+        for (const slot of slots) {
+          const player = slot.player;
+          slot.el.innerHTML = '';
+
+          const canInteract = isMyControlTurn() && state.turn === player;
+          const mustQueen = canInteract && state.hands[player].Q > 0 && state.turnsTaken[player] >= 3;
+          const forbidQueen = canInteract && config.tournamentRule && state.turnsTaken[player] === 0;
 
           for (const type of activeTypes) {
             const count = state.hands[player][type] || 0;
-            const isSelected = isMyTurn && state.selectedHandType === type;
+            const isSelected = canInteract && state.selectedHandType === type;
             const disabledByRule = (mustQueen && type !== 'Q') || (forbidQueen && type === 'Q');
 
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'hand-btn';
             if (count === 0) btn.classList.add('depleted');
-            else if (!isMyTurn) btn.classList.add('locked-turn');
+            else if (!canInteract) btn.classList.add('locked-turn');
             else if (disabledByRule) btn.classList.add('disabled-rule');
             if (isSelected) btn.classList.add('selected');
             if (mustQueen && type === 'Q' && !isSelected) btn.classList.add('queen-forced');
 
             const stroke = player === 'W' ? '#1e293b' : '#f5b942';
             const fill = player === 'W' ? '#e5dccb' : '#2d394d';
-            const wrapCls = player === 'W' ? 'white' : 'black';
-
             btn.innerHTML = `
               <span class="hand-count">×${count}</span>
-              <div class="hand-icon-wrap ${wrapCls}">
+              <div class="hand-icon-wrap ${player === 'W' ? 'white' : 'black'}">
                 <svg viewBox="-21 -21 42 42" width="26" height="26">${getInsectSVG(type, stroke, fill)}</svg>
               </div>
               <span class="hand-label">${PIECE_INFO[type].name}</span>
             `;
-
             btn.addEventListener('click', (e) => {
               e.stopPropagation();
               onHandPieceTap(player, type);
             });
-            strip.appendChild(btn);
+            slot.el.appendChild(btn);
           }
         }
       }
@@ -2569,7 +3253,6 @@
 
         const svgNS = 'http://www.w3.org/2000/svg';
 
-        // 1. 上一步軌跡標記（搬運以紫色虛線箭頭呈現，一般以金色框呈現）
         if (state.lastMove && state.lastMove.kind !== 'pass') {
           const isCarry = state.lastMove.kind === 'carry';
           const accent = isCarry ? '#c084fc' : '#f5b942';
@@ -2586,7 +3269,6 @@
             poly.setAttribute('stroke-dasharray', '6 4');
             layerLast.appendChild(poly);
           }
-
           if (state.lastMove.toKey) {
             const pTo = parseKey(state.lastMove.toKey);
             const ptTo = hexToPixel(pTo.q, pTo.r);
@@ -2599,7 +3281,6 @@
           }
         }
 
-        // 2. 繪製所有棋盤上的六角棋子
         const showingCarryDrop = Boolean(state.selectedCarryTargetKey);
 
         for (const [key, st] of state.board.entries()) {
@@ -2616,7 +3297,6 @@
           g.setAttribute('class', 'hex-tile');
           g.setAttribute('transform', `translate(${pt.x}, ${pt.y})`);
 
-          // 疊壓底層立體厚度
           if (st.length > 1) {
             const under = document.createElementNS(svgNS, 'polygon');
             under.setAttribute('points', hexPoints(0, 5.5, HEX_SIZE - 2));
@@ -2626,7 +3306,6 @@
             g.appendChild(under);
           }
 
-          // 主六角片
           const poly = document.createElementNS(svgNS, 'polygon');
           poly.setAttribute('points', hexPoints(0, 0, HEX_SIZE - 2));
           poly.setAttribute('filter', 'url(#piece-shadow)');
@@ -2640,15 +3319,15 @@
           poly.setAttribute('stroke-width', isSelected ? '4.2' : '2.4');
           g.appendChild(poly);
 
-          // 昆蟲圖示
           const iconG = document.createElementNS(svgNS, 'g');
           iconG.setAttribute('transform', 'translate(0, -5) scale(0.95)');
-          const strokeCol = tp.player === 'W' ? '#1e293b' : '#f5b942';
-          const fillCol = tp.player === 'W' ? '#e5dccb' : '#2d394d';
-          iconG.innerHTML = getInsectSVG(tp.type, strokeCol, fillCol);
+          iconG.innerHTML = getInsectSVG(
+            tp.type,
+            tp.player === 'W' ? '#1e293b' : '#f5b942',
+            tp.player === 'W' ? '#e5dccb' : '#2d394d'
+          );
           g.appendChild(iconG);
 
-          // 中文簡稱
           const txt = document.createElementNS(svgNS, 'text');
           txt.setAttribute('x', '0');
           txt.setAttribute('y', '24');
@@ -2659,7 +3338,6 @@
           txt.textContent = PIECE_INFO[tp.type].name;
           g.appendChild(txt);
 
-          // 右上：疊壓層數徽章（×2、×3）
           if (st.length > 1) {
             const bG = document.createElementNS(svgNS, 'g');
             bG.setAttribute('transform', 'translate(22, -22)');
@@ -2675,12 +3353,9 @@
             t.setAttribute('font-weight', '900');
             t.setAttribute('fill', '#111827');
             t.textContent = `×${st.length}`;
-            bG.appendChild(c);
-            bG.appendChild(t);
-            g.appendChild(bG);
+            bG.appendChild(c); bG.appendChild(t); g.appendChild(bG);
           }
 
-          // 左上：鼠婦暈眩標記（⚡）
           if (isStunned) {
             const sG = document.createElementNS(svgNS, 'g');
             sG.setAttribute('transform', 'translate(-22, -22)');
@@ -2695,12 +3370,9 @@
             t.setAttribute('font-size', '11');
             t.setAttribute('fill', '#fef08a');
             t.textContent = '⚡';
-            sG.appendChild(c);
-            sG.appendChild(t);
-            g.appendChild(sG);
+            sG.appendChild(c); sG.appendChild(t); g.appendChild(sG);
           }
 
-          // 甲蟲／蚊子爬頂高亮覆蓋
           if (isClimbTarget) {
             const ring = document.createElementNS(svgNS, 'polygon');
             ring.setAttribute('class', 'target-hex');
@@ -2711,7 +3383,6 @@
             g.appendChild(ring);
           }
 
-          // 鼠婦／蚊子可搬運對象（亮紫色脈動外框 + 「搬」小標籤）
           if (isCarryCandidate) {
             const pRing = document.createElementNS(svgNS, 'polygon');
             pRing.setAttribute('class', 'carry-source-ring');
@@ -2722,27 +3393,19 @@
             g.appendChild(pRing);
 
             const tagG = document.createElementNS(svgNS, 'g');
-            tagG.setAttribute('transform', 'translate(0, -34)');
+            tagG.setAttribute('transform', `translate(${pt.x}, ${pt.y - 34})`);
             const rect = document.createElementNS(svgNS, 'rect');
-            rect.setAttribute('x', '-15');
-            rect.setAttribute('y', '-9');
-            rect.setAttribute('width', '30');
-            rect.setAttribute('height', '17');
-            rect.setAttribute('rx', '7');
+            rect.setAttribute('x', '-15'); rect.setAttribute('y', '-9');
+            rect.setAttribute('width', '30'); rect.setAttribute('height', '17'); rect.setAttribute('rx', '7');
             rect.setAttribute('fill', isCarryChosen ? '#e879f9' : '#9333ea');
-            rect.setAttribute('stroke', '#faf5ff');
-            rect.setAttribute('stroke-width', '1.2');
+            rect.setAttribute('stroke', '#faf5ff'); rect.setAttribute('stroke-width', '1.2');
             const lbl = document.createElementNS(svgNS, 'text');
-            lbl.setAttribute('y', '3');
-            lbl.setAttribute('text-anchor', 'middle');
-            lbl.setAttribute('font-size', '10');
-            lbl.setAttribute('font-weight', '900');
+            lbl.setAttribute('y', '3'); lbl.setAttribute('text-anchor', 'middle');
+            lbl.setAttribute('font-size', '10'); lbl.setAttribute('font-weight', '900');
             lbl.setAttribute('fill', isCarryChosen ? '#1e1b4b' : '#ffffff');
             lbl.textContent = isCarryChosen ? '已選' : '可搬';
-            tagG.appendChild(rect);
-            tagG.appendChild(lbl);
+            tagG.appendChild(rect); tagG.appendChild(lbl);
             layerOverlays.appendChild(tagG);
-            tagG.setAttribute('transform', `translate(${pt.x}, ${pt.y - 34})`);
           }
 
           g.addEventListener('click', (e) => {
@@ -2753,9 +3416,7 @@
           layerPieces.appendChild(g);
         }
 
-        // 3. 繪製空白目標格
         if (showingCarryDrop) {
-          // 亮紫色搬運落點
           for (const dk of state.carryDropTargets) {
             const pos = parseKey(dk);
             const pt = hexToPixel(pos.q, pos.r);
@@ -2774,7 +3435,6 @@
             layerTargets.appendChild(poly);
           }
         } else {
-          // 生棋天藍光／普通移動翠綠光
           const isPlace = Boolean(state.selectedHandType);
           for (const tk of state.normalTargets) {
             if (state.board.has(tk)) continue;
@@ -2798,7 +3458,7 @@
       }
 
       /* =========================================================
-         8. 單指拖曳平移 + 雙指中心捏合縮放（iOS 觸控 & 桌面相容）
+         12. 單指拖曳平移 + 雙指中心捏合縮放
          ========================================================= */
       const cam = { x: 0, y: 0, scale: 1 };
       const stageEl = document.getElementById('board-stage');
@@ -2818,7 +3478,6 @@
       function resetCamera() {
         const rect = stageEl.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) return;
-
         if (state.board.size === 0) {
           cam.scale = rect.width < 430 ? 0.92 : 1.05;
           cam.x = rect.width / 2;
@@ -2834,14 +3493,10 @@
             if (pt.y > maxY) maxY = pt.y;
           }
           const pad = HEX_SIZE * 2.4;
-          const spanX = (maxX - minX) + pad * 2;
-          const spanY = (maxY - minY) + pad * 2;
-          const fitScale = Math.min(rect.width / spanX, rect.height / spanY);
+          const fitScale = Math.min(rect.width / ((maxX - minX) + pad * 2), rect.height / ((maxY - minY) + pad * 2));
           cam.scale = Math.max(0.45, Math.min(1.12, fitScale));
-          const cx = (minX + maxX) / 2;
-          const cy = (minY + maxY) / 2;
-          cam.x = rect.width / 2 - cx * cam.scale;
-          cam.y = rect.height / 2 - cy * cam.scale;
+          cam.x = rect.width / 2 - ((minX + maxX) / 2) * cam.scale;
+          cam.y = rect.height / 2 - ((minY + maxY) / 2) * cam.scale;
         }
         applyCamera();
       }
@@ -2857,11 +3512,8 @@
 
       stageEl.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        // 避免點到浮動工具列或彈窗時啟動畫布拖曳
-        if (e.target.closest('#fab-bar, #action-banner, #stack-card, #pass-banner, #pause-overlay')) return;
-
+        if (e.target.closest('#fab-bar, #top-left-bar, #action-banner, #stack-card, #pass-banner, #pause-overlay')) return;
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
         if (activePointers.size === 1) {
           gestureDragged = false;
           pointerDownPos = { x: e.clientX, y: e.clientY };
@@ -2880,21 +3532,16 @@
         activePointers.set(e.pointerId, curr);
 
         if (activePointers.size === 1) {
-          const dx = curr.x - prev.x;
-          const dy = curr.y - prev.y;
-          if (pointerDownPos && Math.hypot(curr.x - pointerDownPos.x, curr.y - pointerDownPos.y) > 6) {
-            gestureDragged = true;
-          }
+          if (pointerDownPos && Math.hypot(curr.x - pointerDownPos.x, curr.y - pointerDownPos.y) > 6) gestureDragged = true;
           if (gestureDragged) {
-            cam.x += dx;
-            cam.y += dy;
+            cam.x += (curr.x - prev.x);
+            cam.y += (curr.y - prev.y);
             applyCamera();
           }
         } else if (activePointers.size === 2) {
           const pts = Array.from(activePointers.values());
           const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
           const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
-
           if (prevPinchDist > 4 && prevPinchMid) {
             const rect = stageEl.getBoundingClientRect();
             cam.x += (mid.x - prevPinchMid.x);
@@ -2909,129 +3556,42 @@
       function onPointerEnd(e) {
         if (!activePointers.has(e.pointerId)) return;
         activePointers.delete(e.pointerId);
-        if (activePointers.size < 2) {
-          prevPinchDist = 0;
-          prevPinchMid = null;
-        }
-        if (activePointers.size === 0) {
-          setTimeout(() => { gestureDragged = false; }, 40);
-        }
+        if (activePointers.size < 2) { prevPinchDist = 0; prevPinchMid = null; }
+        if (activePointers.size === 0) setTimeout(() => { gestureDragged = false; }, 40);
       }
-
       window.addEventListener('pointerup', onPointerEnd);
       window.addEventListener('pointercancel', onPointerEnd);
 
-      // 阻止 iOS Safari 舊式手勢整頁縮放
       document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
       document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
 
-      // 桌面滾輪縮放
       stageEl.addEventListener('wheel', (e) => {
         e.preventDefault();
         const rect = stageEl.getBoundingClientRect();
-        const factor = e.deltaY < 0 ? 1.12 : 0.89;
-        zoomAroundPoint(factor, e.clientX - rect.left, e.clientY - rect.top);
+        zoomAroundPoint(e.deltaY < 0 ? 1.12 : 0.89, e.clientX - rect.left, e.clientY - rect.top);
       }, { passive: false });
 
-      // 點擊空白棋盤取消目前選取
       stageEl.addEventListener('click', (e) => {
         if (gestureDragged) return;
-        if (e.target.closest('#fab-bar, #action-banner, #stack-card, #pass-banner, #pause-overlay')) return;
+        if (e.target.closest('#fab-bar, #top-left-bar, #action-banner, #stack-card, #pass-banner, #pause-overlay')) return;
         if (state.selectedHandType || state.selectedBoardKey) {
-          clearSelection();
-          renderHands();
-          renderBoard();
+          clearSelection(); renderHands(); renderBoard();
         }
         document.getElementById('stack-card').classList.remove('show');
       });
 
       /* =========================================================
-         9. 選單聯動、擴充開關與按鈕事件綁定
+         13. 彈窗與選單控制
          ========================================================= */
       const draft = {
-        M: true,
-        L: true,
-        P: true,
+        tab: 'online',
+        hostSide: 'W',
+        expansions: { M: true, L: true, P: true },
         timeLimitSec: 0,
-        incrementSec: 5,
+        incrementSec: 0,
         tournamentRule: true,
         tabletopFlip: true
       };
-
-      function syncMenuUI() {
-        // 同步三個個別擴充開關
-        document.querySelectorAll('.exp-toggle').forEach(btn => {
-          const k = btn.dataset.exp;
-          const on = draft[k];
-          btn.classList.toggle('on', on);
-          btn.querySelector('.exp-toggle-state').textContent = on ? '已啟用' : '未啟用';
-        });
-
-        // 同步 6 大快速預設高亮
-        let matchedPreset = null;
-        for (const key of Object.keys(PRESETS)) {
-          const p = PRESETS[key];
-          if (p.M === draft.M && p.L === draft.L && p.P === draft.P) {
-            matchedPreset = key;
-            break;
-          }
-        }
-        document.querySelectorAll('.preset-btn').forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.preset === matchedPreset);
-        });
-        document.getElementById('custom-combo-badge').style.display = matchedPreset ? 'none' : 'inline-block';
-
-        // 同步棋鐘與加秒
-        document.querySelectorAll('[data-time]').forEach(btn => {
-          btn.classList.toggle('active', Number(btn.dataset.time) === draft.timeLimitSec);
-        });
-        document.getElementById('increment-row').style.display = draft.timeLimitSec > 0 ? 'block' : 'none';
-        document.querySelectorAll('[data-inc]').forEach(btn => {
-          btn.classList.toggle('active', Number(btn.dataset.inc) === draft.incrementSec);
-        });
-
-        document.getElementById('chk-tournament').checked = draft.tournamentRule;
-        document.getElementById('chk-flip').checked = draft.tabletopFlip;
-      }
-
-      document.querySelectorAll('.preset-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const p = PRESETS[btn.dataset.preset];
-          draft.M = p.M;
-          draft.L = p.L;
-          draft.P = p.P;
-          syncMenuUI();
-        });
-      });
-
-      document.querySelectorAll('.exp-toggle').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const k = btn.dataset.exp;
-          draft[k] = !draft[k];
-          syncMenuUI();
-        });
-      });
-
-      document.querySelectorAll('[data-time]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          draft.timeLimitSec = Number(btn.dataset.time);
-          syncMenuUI();
-        });
-      });
-
-      document.querySelectorAll('[data-inc]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          draft.incrementSec = Number(btn.dataset.inc);
-          syncMenuUI();
-        });
-      });
-
-      document.getElementById('chk-tournament').addEventListener('change', (e) => {
-        draft.tournamentRule = e.target.checked;
-      });
-      document.getElementById('chk-flip').addEventListener('change', (e) => {
-        draft.tabletopFlip = e.target.checked;
-      });
 
       function openModal(id) {
         const el = document.getElementById(id);
@@ -3040,7 +3600,6 @@
           state.modalOpenCount++;
         }
       }
-
       function closeModal(id) {
         const el = document.getElementById(id);
         if (el.classList.contains('open')) {
@@ -3050,31 +3609,176 @@
         }
       }
 
-      document.getElementById('btn-start-match').addEventListener('click', () => {
-        config.expansions = { M: draft.M, L: draft.L, P: draft.P };
-        config.timeLimitSec = draft.timeLimitSec;
-        config.incrementSec = draft.incrementSec;
-        config.tournamentRule = draft.tournamentRule;
-        config.tabletopFlip = draft.tabletopFlip;
-        closeModal('menu-modal');
-        startNewMatch();
+      let confirmOkCb = null;
+      let confirmCancelCb = null;
+      function showConfirmModal(emoji, title, desc, okText, cancelText, onOk, onCancel) {
+        document.getElementById('cf-emoji').textContent = emoji;
+        document.getElementById('cf-title').textContent = title;
+        document.getElementById('cf-desc').textContent = desc;
+        document.getElementById('btn-cf-ok').textContent = okText;
+        document.getElementById('btn-cf-cancel').textContent = cancelText;
+        confirmOkCb = onOk;
+        confirmCancelCb = onCancel;
+        openModal('confirm-modal');
+      }
+
+      document.getElementById('btn-cf-ok').addEventListener('click', () => {
+        closeModal('confirm-modal');
+        if (confirmOkCb) confirmOkCb();
+      });
+      document.getElementById('btn-cf-cancel').addEventListener('click', () => {
+        closeModal('confirm-modal');
+        if (confirmCancelCb) confirmCancelCb();
       });
 
+      function syncMenuUI() {
+        const isOnlineTab = draft.tab === 'online';
+        document.getElementById('tab-online').classList.toggle('active', isOnlineTab);
+        document.getElementById('tab-offline').classList.toggle('active', !isOnlineTab);
+        document.getElementById('online-section').style.display = isOnlineTab ? 'flex' : 'none';
+        document.getElementById('offline-flip-row').style.display = isOnlineTab ? 'none' : 'flex';
+        document.getElementById('btn-primary-start').textContent = isOnlineTab ? '建立線上對戰房間' : '開始同機雙人對局';
+
+        document.querySelectorAll('[data-hostside]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.hostside === draft.hostSide);
+        });
+
+        document.querySelectorAll('.exp-toggle').forEach(btn => {
+          const k = btn.dataset.exp;
+          const on = draft.expansions[k];
+          btn.classList.toggle('on', on);
+          btn.querySelector('.exp-toggle-state').textContent = on ? '已啟用' : '未啟用';
+        });
+
+        let matchedPreset = null;
+        for (const key of Object.keys(PRESETS)) {
+          const p = PRESETS[key];
+          if (p.M === draft.expansions.M && p.L === draft.expansions.L && p.P === draft.expansions.P) {
+            matchedPreset = key; break;
+          }
+        }
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.preset === matchedPreset);
+        });
+        document.getElementById('custom-combo-badge').style.display = matchedPreset ? 'none' : 'inline-block';
+
+        const clkVal = `${draft.timeLimitSec},${draft.incrementSec}`;
+        document.querySelectorAll('[data-clock]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.clock === clkVal);
+        });
+
+        document.getElementById('chk-tournament').checked = draft.tournamentRule;
+        document.getElementById('chk-flip').checked = draft.tabletopFlip;
+      }
+
+      document.getElementById('tab-online').addEventListener('click', () => { draft.tab = 'online'; syncMenuUI(); });
+      document.getElementById('tab-offline').addEventListener('click', () => { draft.tab = 'offline'; syncMenuUI(); });
+
+      document.querySelectorAll('[data-hostside]').forEach(btn => {
+        btn.addEventListener('click', () => { draft.hostSide = btn.dataset.hostside; syncMenuUI(); });
+      });
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[btn.dataset.preset];
+          draft.expansions = { M: p.M, L: p.L, P: p.P };
+          syncMenuUI();
+        });
+      });
+      document.querySelectorAll('.exp-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          draft.expansions[btn.dataset.exp] = !draft.expansions[btn.dataset.exp];
+          syncMenuUI();
+        });
+      });
+      document.querySelectorAll('[data-clock]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [t, inc] = btn.dataset.clock.split(',').map(Number);
+          draft.timeLimitSec = t;
+          draft.incrementSec = inc;
+          syncMenuUI();
+        });
+      });
+      document.getElementById('chk-tournament').addEventListener('change', (e) => { draft.tournamentRule = e.target.checked; });
+      document.getElementById('chk-flip').addEventListener('change', (e) => { draft.tabletopFlip = e.target.checked; });
+
+      document.getElementById('btn-primary-start').addEventListener('click', () => {
+        if (draft.tab === 'online') createOnlineRoom(draft.hostSide);
+        else { closeModal('menu-modal'); startOfflineMatch(); }
+      });
+      document.getElementById('btn-join-room').addEventListener('click', () => {
+        joinOnlineRoom(document.getElementById('input-room-code').value);
+      });
       document.getElementById('btn-close-menu').addEventListener('click', () => closeModal('menu-modal'));
 
-      // 浮動工具列按鈕
+      // 等待對手彈窗按鈕
+      document.getElementById('btn-copy-code').addEventListener('click', () => {
+        copyTextSafe(online.roomId, `已複製房號：${online.roomId}`);
+      });
+      document.getElementById('btn-copy-link').addEventListener('click', () => {
+        copyTextSafe(getInviteUrl(), '已複製邀請連結，直接傳給對手即可開戰！');
+      });
+      document.getElementById('btn-cancel-wait').addEventListener('click', () => {
+        if (online.roomRef && online.status === 'waiting') online.roomRef.remove().catch(() => {});
+        detachOnlineRoom();
+        closeModal('waiting-modal');
+        openModal('menu-modal');
+      });
+      document.getElementById('room-pill').addEventListener('click', () => {
+        if (online.roomId) copyTextSafe(getInviteUrl(), `已複製房號 ${online.roomId} 邀請連結`);
+      });
+
+      // 右側工具列按鈕
       document.getElementById('fab-center').addEventListener('click', resetCamera);
 
       document.getElementById('fab-flip').addEventListener('click', () => {
+        if (config.mode !== 'offline') return;
         config.tabletopFlip = !config.tabletopFlip;
         applyFlipClass();
         showToast(config.tabletopFlip ? '已開啟 180° 面對面翻轉' : '已切換為同向檢視');
       });
 
+      document.getElementById('fab-sound').addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        const btn = document.getElementById('fab-sound');
+        btn.textContent = soundEnabled ? '🔊' : '🔇';
+        btn.classList.toggle('active', soundEnabled);
+        showToast(soundEnabled ? '已開啟落子音效' : '已靜音');
+      });
+
+      document.getElementById('fab-undo').addEventListener('click', () => {
+        if (config.mode === 'offline') {
+          if (state.history.length === 0) return;
+          closeModal('gameover-modal');
+          restoreSnapshot(state.history.pop());
+          document.getElementById('stack-card').classList.remove('show');
+          updateAllUI();
+          checkTurnLegalActions();
+          showToast('已悔棋 1 步');
+        } else if (online.roomRef && (online.role === 'W' || online.role === 'B') && state.totalPlies > 0) {
+          online.roomRef.update({
+            undoRequest: { id: Date.now(), from: online.role }
+          }).then(() => showToast('已向對手送出悔棋請求...'));
+        }
+      });
+
+      document.getElementById('fab-surrender').addEventListener('click', () => {
+        if (config.mode !== 'online' || online.role === 'spectator' || state.gameOver) return;
+        showConfirmModal(
+          '🏳️',
+          '確定要投降嗎？',
+          '投降後將立即結束本局並判對手獲勝。',
+          '確認投降',
+          '繼續對局',
+          () => {
+            const winner = online.role === 'W' ? 'B' : 'W';
+            const reason = `${online.role === 'W' ? '白方' : '黑方'}主動投降，對手獲勝！`;
+            online.roomRef.update({ status: 'finished', result: { winner, reason } });
+          }
+        );
+      });
+
       document.getElementById('fab-menu').addEventListener('click', () => {
-        draft.M = config.expansions.M;
-        draft.L = config.expansions.L;
-        draft.P = config.expansions.P;
+        draft.expansions = { ...config.expansions };
         draft.timeLimitSec = config.timeLimitSec;
         draft.incrementSec = config.incrementSec;
         draft.tournamentRule = config.tournamentRule;
@@ -3086,72 +3790,73 @@
       document.getElementById('fab-rules').addEventListener('click', () => openModal('rules-modal'));
       document.getElementById('btn-close-rules').addEventListener('click', () => closeModal('rules-modal'));
 
-      document.getElementById('fab-undo').addEventListener('click', () => {
-        if (state.history.length === 0) return;
-        closeModal('gameover-modal');
-        restoreSnapshot(state.history.pop());
-        document.getElementById('stack-card').classList.remove('show');
-        updateAllUI();
-        checkTurnLegalActions();
-        showToast('已悔棋 1 步');
-      });
-
-      // 鼠婦搬運橫幅按鈕
       document.getElementById('btn-banner-back').addEventListener('click', () => {
         state.selectedCarryTargetKey = null;
         state.carryDropTargets = [];
-        updateActionBanner();
-        renderBoard();
+        updateActionBanner(); renderBoard();
       });
       document.getElementById('btn-banner-cancel').addEventListener('click', () => {
-        clearSelection();
-        renderHands();
-        renderBoard();
+        clearSelection(); renderHands(); renderBoard();
       });
-
-      // 疊壓清單關閉與強制 Pass 確認
       document.getElementById('btn-close-stack').addEventListener('click', () => {
         document.getElementById('stack-card').classList.remove('show');
       });
       document.getElementById('btn-confirm-pass').addEventListener('click', () => {
         document.getElementById('pass-banner').classList.remove('show');
-        executeAction({ kind: 'pass', player: state.turn });
+        commitPlayerAction({ kind: 'pass', player: state.turn });
       });
 
-      // 點擊棋鐘暫停／恢復
-      function toggleClockPause() {
-        if (config.timeLimitSec <= 0 || state.gameOver) return;
+      function toggleOfflineClockPause() {
+        if (config.mode !== 'offline' || config.timeLimitSec <= 0 || state.gameOver) return;
         state.clockPaused = !state.clockPaused;
         document.getElementById('pause-overlay').classList.toggle('show', state.clockPaused);
         lastTickTs = performance.now();
         renderClocks();
       }
-      document.getElementById('w-clock').addEventListener('click', toggleClockPause);
-      document.getElementById('b-clock').addEventListener('click', toggleClockPause);
-      document.getElementById('btn-resume-clock').addEventListener('click', toggleClockPause);
+      document.getElementById('top-clock').addEventListener('click', toggleOfflineClockPause);
+      document.getElementById('bottom-clock').addEventListener('click', toggleOfflineClockPause);
+      document.getElementById('btn-resume-clock').addEventListener('click', toggleOfflineClockPause);
 
-      // 勝負彈窗按鈕
       document.getElementById('btn-go-inspect').addEventListener('click', () => closeModal('gameover-modal'));
       document.getElementById('btn-go-rematch').addEventListener('click', () => {
-        closeModal('gameover-modal');
-        startNewMatch();
+        if (config.mode === 'offline') {
+          closeModal('gameover-modal');
+          startOfflineMatch();
+        } else if (online.roomRef && (online.role === 'W' || online.role === 'B')) {
+          online.roomRef.child(`rematch/${online.role}`).set(true);
+          showToast('已送出再來一局請求，等待對手確認');
+        }
       });
 
-      // 視窗旋轉或尺寸變更時自動校正鏡頭
       window.addEventListener('resize', resetCamera);
 
-      // 初始啟動畫面渲染（背景先準備好 PLM 初始手牌）
+      /* =========================================================
+         14. 初始啟動與 URL ?room=XXXXXX 自動加入偵測
+         ========================================================= */
       syncMenuUI();
+      updateFirebaseStatusUI();
       state.hands = { W: createInitialHand(), B: createInitialHand() };
       updateAllUI();
       resetCamera();
+
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlRoom = params.get('room');
+        if (urlRoom && /^\d{6}$/.test(urlRoom)) {
+          document.getElementById('input-room-code').value = urlRoom;
+          draft.tab = 'online';
+          syncMenuUI();
+          setTimeout(() => joinOnlineRoom(urlRoom), 450);
+        }
+      } catch (e) {}
     })();
   </script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js');
-    });
-  }
-</script>
+
+  <!-- 安全註冊 PWA 離線快取 Service Worker -->
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+  </script>
 </body>
 </html>
