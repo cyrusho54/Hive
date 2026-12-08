@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hive-offline-v1';
+const CACHE_NAME = 'hive-offline-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -26,6 +26,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  if (!event.request.url.startsWith(self.location.origin)) return;
 
   const fetchAndCache = fetch(event.request)
     .then((res) => {
