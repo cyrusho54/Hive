@@ -1,9 +1,14 @@
-const CACHE_NAME = 'hive-offline-v2';
+const CACHE_NAME = 'hive-offline-v3';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon.png'
+  './bgm1.mp3',
+  './bgm2.mp3',
+  './bgm3.mp3',
+  './bgm4.mp3',
+  './bgm5.mp3'
 ];
 
 self.addEventListener('install', (event) => {
