@@ -1013,6 +1013,8 @@
       margin-top: 8px;
     }
   </style>
+<link rel="apple-touch-icon" sizes="512x512" href="./icon.png">
+<link rel="manifest" href="./manifest.json">
 </head>
 <body>
   <div id="app">
@@ -3145,5 +3147,11 @@
       resetCamera();
     })();
   </script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js');
+    });
+  }
+</script>
 </body>
 </html>
