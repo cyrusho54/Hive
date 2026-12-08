@@ -11,9 +11,9 @@
   <link rel="manifest" href="./manifest.json" />
   <title>昆蟲棋（Hive）完整擴充版：同機競技與線上連線版</title>
 
-  <!-- Firebase Compat SDK（免建置工具，支援 GitHub Pages 直接運作） -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <!-- Firebase Compat SDK 9.23.0（免建置工具，支援 GitHub Pages 直接運作） -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 
   <style>
     /* =========================================================
@@ -69,10 +69,10 @@
       display: flex;
       flex-direction: column;
       width: 100%;
+      height: 100%;
       height: 100dvh;
       overflow: hidden;
-      background:
-        radial-gradient(circle at 50% 50%, rgba(92, 64, 42, 0.28) 0%, rgba(13, 18, 28, 0.92) 66%, #090d14 100%);
+      background: #0d121c;
     }
 
     /* =========================================================
@@ -82,9 +82,7 @@
       position: relative;
       z-index: 20;
       flex-shrink: 0;
-      background: var(--bg-panel);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(14, 19, 29, 0.97);
       transition: border-color 0.22s ease, box-shadow 0.22s ease;
     }
 
@@ -105,20 +103,17 @@
     }
 
     .player-tray.active-turn {
-      border-color: rgba(245, 185, 66, 0.88);
-      box-shadow: 0 0 22px rgba(245, 185, 66, 0.22);
-      background: linear-gradient(180deg, rgba(35, 29, 20, 0.95), rgba(16, 22, 33, 0.96));
-    }
-    #bottom-tray.active-turn {
-      background: linear-gradient(0deg, rgba(35, 29, 20, 0.95), rgba(16, 22, 33, 0.96));
+      border-color: rgba(245, 185, 66, 0.75);
+      box-shadow: 0 0 18px rgba(245, 185, 66, 0.16);
     }
 
     .tray-inner {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.25s ease;
     }
+
     #top-tray.tabletop-flipped .tray-inner {
       transform: rotate(180deg);
     }
@@ -127,8 +122,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      min-height: 28px;
+      gap: 6px;
+      min-height: 24px;
     }
 
     .player-meta {
@@ -136,26 +131,25 @@
       align-items: center;
       gap: 6px;
       min-width: 0;
+      overflow: hidden;
     }
 
     .side-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 999px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
       flex-shrink: 0;
     }
     .side-dot.white {
       background: var(--ivory);
-      border: 1.5px solid #9c8f79;
-      box-shadow: 0 0 6px rgba(250, 245, 232, 0.45);
+      border: 1.5px solid #94a3b8;
     }
     .side-dot.black {
-      background: #0d121c;
+      background: var(--obsidian);
       border: 1.5px solid var(--gold);
-      box-shadow: 0 0 6px rgba(245, 185, 66, 0.35);
     }
 
-    /* 在線／離線狀態圓點 */
+    /* 在線／離線狀態圓點（主選單伺服器連線列使用） */
     .presence-dot {
       width: 8px;
       height: 8px;
@@ -172,6 +166,62 @@
     }
     .presence-dot.offline {
       background: #64748b;
+    }
+
+    /* 線上對戰雙方在線／離線指示膠囊（綠燈在線、紅燈離線、灰燈等待加入） */
+    .presence-pill {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.1;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+    .presence-pill.show {
+      display: inline-flex;
+    }
+    .presence-lamp {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .presence-pill.online {
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.48);
+      color: #86efac;
+    }
+    .presence-pill.online .presence-lamp {
+      background: #22c55e;
+      box-shadow: 0 0 7px rgba(34, 197, 94, 0.9);
+    }
+    .presence-pill.offline {
+      background: rgba(244, 63, 94, 0.18);
+      border: 1px solid rgba(244, 63, 94, 0.68);
+      color: #fda4af;
+    }
+    .presence-pill.offline .presence-lamp {
+      background: #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.95);
+      animation: pulseRedLamp 1.4s ease-in-out infinite;
+    }
+    .presence-pill.waiting {
+      background: rgba(100, 116, 139, 0.18);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #94a3b8;
+    }
+    .presence-pill.waiting .presence-lamp {
+      background: #64748b;
+    }
+
+    @keyframes pulseRedLamp {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
     }
 
     .player-name {
@@ -233,11 +283,11 @@
       gap: 4px;
       padding: 3px 8px;
       border-radius: 9px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.26);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.25);
       font-size: 11px;
       font-weight: 700;
-      color: #e2e8f0;
+      color: #cbd5e1;
       white-space: nowrap;
     }
     .stat-chip .val {
@@ -389,19 +439,19 @@
     }
 
     /* =========================================================
-       中央全幅無限觸控六角畫布
+       中央全幅無限觸控六角畫布（高畫質向量 SVG + 獨立 60fps 動畫層）
        ========================================================= */
     #board-stage {
       position: relative;
       flex: 1 1 auto;
-      min-height: 180px;
+      min-height: 160px;
       overflow: hidden;
       touch-action: none;
       cursor: grab;
-      background-image:
-        radial-gradient(rgba(222, 184, 135, 0.13) 1px, transparent 1px),
-        radial-gradient(circle at 50% 50%, rgba(125, 86, 52, 0.15) 0%, transparent 72%);
-      background-size: 26px 26px, 100% 100%;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(217, 179, 130, 0.08) 0%, transparent 62%),
+        radial-gradient(circle at 20% 25%, rgba(56, 189, 248, 0.05) 0%, transparent 45%),
+        #0d121c;
     }
     #board-stage:active {
       cursor: grabbing;
@@ -413,25 +463,41 @@
       height: 100%;
     }
 
+    /* =========================================================
+       獨立 HiDPI 60fps Canvas 動畫覆蓋層（預渲染精靈快取，零 DOM/SVG 重繪）
+       ========================================================= */
+    #anim-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 15;
+      pointer-events: none;
+      display: block;
+    }
+
     .hex-tile {
       cursor: pointer;
     }
 
     @keyframes pulseHex {
-      0%, 100% { fill-opacity: 0.24; stroke-opacity: 0.88; }
-      50% { fill-opacity: 0.48; stroke-opacity: 1; }
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.92; }
     }
     .target-hex {
       cursor: pointer;
+      fill-opacity: 0.44;
+      will-change: opacity;
       animation: pulseHex 1.35s ease-in-out infinite;
     }
 
     @keyframes pulsePurpleRing {
-      0%, 100% { stroke-opacity: 0.72; stroke-width: 3.6; }
-      50% { stroke-opacity: 1; stroke-width: 5.2; }
+      0%, 100% { opacity: 0.65; }
+      50% { opacity: 1; }
     }
     .carry-source-ring {
       cursor: pointer;
+      will-change: opacity;
       animation: pulsePurpleRing 1.15s ease-in-out infinite;
     }
 
@@ -454,10 +520,8 @@
       gap: 6px;
       padding: 5px 10px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.84);
+      background: rgba(15, 23, 42, 0.92);
       border: 1px solid rgba(217, 179, 130, 0.28);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
       font-size: 11px;
       font-weight: 700;
       color: #e2e8f0;
@@ -508,7 +572,9 @@
       z-index: 18;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+    }
+    #fab-bar > .fab-btn + .fab-btn {
+      margin-top: 7px;
     }
 
     .fab-btn {
@@ -516,16 +582,14 @@
       height: 40px;
       border-radius: 12px;
       border: 1px solid rgba(217, 179, 130, 0.32);
-      background: rgba(15, 23, 42, 0.84);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      background: rgba(15, 23, 42, 0.92);
       color: #f1f5f9;
       font-size: 16px;
       font-weight: 700;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
       cursor: pointer;
       transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
     }
@@ -562,11 +626,9 @@
       max-width: calc(100% - 110px);
       padding: 8px 12px;
       border-radius: 14px;
-      background: rgba(28, 18, 44, 0.94);
+      background: rgba(28, 18, 44, 0.96);
       border: 1.5px solid rgba(192, 132, 252, 0.8);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
       font-size: 12px;
       font-weight: 700;
       color: #f3e8ff;
@@ -626,42 +688,124 @@
       transform: translate(-50%, -50%) rotate(180deg);
     }
 
-    /* 疊壓檢視卡 */
+    /* 棋子狀態與疊壓微提示卡（4.8 秒自動平滑淡出） */
     #stack-card {
       position: absolute;
       left: calc(var(--safe-left) + 10px);
       bottom: 12px;
-      z-index: 19;
-      display: none;
+      z-index: 21;
+      display: flex;
       flex-direction: column;
-      gap: 5px;
-      width: 174px;
-      padding: 10px;
+      gap: 7px;
+      width: min(278px, calc(100% - 74px));
+      padding: 10px 11px 9px;
       border-radius: 14px;
-      background: rgba(15, 23, 42, 0.95);
+      background: rgba(15, 23, 42, 0.96);
       border: 1px solid rgba(245, 185, 66, 0.55);
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.62);
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 0.28s ease, transform 0.28s ease, visibility 0.28s ease, bottom 0.2s ease;
     }
     #stack-card.show {
-      display: flex;
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+    #stack-card.lifted {
+      bottom: 64px;
     }
     .stack-card-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 11px;
+      gap: 8px;
+      font-size: 12px;
       font-weight: 800;
       color: var(--gold);
+    }
+    .info-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    #info-piece-name {
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .stack-close {
       background: none;
       border: none;
       color: #94a3b8;
       font-size: 14px;
-      padding: 0 2px;
+      padding: 0 3px;
       cursor: pointer;
+      flex-shrink: 0;
+    }
+    #info-status-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .info-status-item {
+      padding: 7px 8px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.78);
+      border-left: 3px solid var(--gold);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .info-status-item.tone-purple { border-left-color: #c084fc; }
+    .info-status-item.tone-rose { border-left-color: #fb7185; }
+    .info-status-item.tone-gold { border-left-color: #f5b942; }
+    .info-status-item.tone-sky { border-left-color: #38bdf8; }
+
+    .info-badge {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+    .tone-purple .info-badge { background: rgba(168, 85, 247, 0.26); color: #f3e8ff; }
+    .tone-rose .info-badge { background: rgba(244, 63, 94, 0.24); color: #fecdd3; }
+    .tone-gold .info-badge { background: rgba(245, 185, 66, 0.22); color: #fef08a; }
+    .tone-sky .info-badge { background: rgba(56, 189, 248, 0.22); color: #bae6fd; }
+
+    .info-limit {
+      font-size: 11px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.42;
+    }
+    .info-reason {
+      font-size: 10.5px;
+      color: #cbd5e1;
+      line-height: 1.42;
+    }
+    .info-subhead {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+    #stack-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
     .stack-row {
       display: flex;
@@ -680,6 +824,24 @@
     }
     .stack-row.top-layer .layer-tag {
       color: var(--gold);
+    }
+    .info-timer-track {
+      height: 2.5px;
+      width: 100%;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.2);
+      overflow: hidden;
+      margin-top: 1px;
+    }
+    .info-timer-bar {
+      height: 100%;
+      width: 100%;
+      background: rgba(245, 185, 66, 0.78);
+      transform-origin: left center;
+    }
+    @keyframes infoTimerShrink {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
     }
 
     /* 浮動 Toast */
@@ -715,9 +877,7 @@
       align-items: center;
       justify-content: center;
       gap: 12px;
-      background: rgba(9, 13, 22, 0.78);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(9, 13, 22, 0.88);
     }
     #pause-overlay.show {
       display: flex;
@@ -734,9 +894,7 @@
       align-items: center;
       justify-content: center;
       padding: calc(var(--safe-top) + 12px) 14px calc(var(--safe-bottom) + 12px);
-      background: rgba(7, 10, 17, 0.84);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(7, 10, 17, 0.88);
     }
     .modal-backdrop.open {
       display: flex;
@@ -1203,8 +1361,8 @@
         <div class="tray-header">
           <div class="player-meta">
             <span id="top-side-dot" class="side-dot black"></span>
-            <span id="top-presence" class="presence-dot"></span>
             <span id="top-player-name" class="player-name">黑方</span>
+            <span id="top-presence" class="presence-pill" aria-live="polite"><span class="presence-lamp"></span><span class="presence-label">在線</span></span>
             <span id="top-turn-pill" class="turn-pill">輪到你</span>
             <span id="top-queen-warn" class="queen-warn-pill">必下蜂后</span>
           </div>
@@ -1221,26 +1379,19 @@
     </section>
 
     <!-- =========================================================
-         中央全幅無限觸控六角棋盤
+         中央全幅無限觸控六角棋盤（向量 SVG + 60fps Canvas 動畫層）
          ========================================================= -->
     <main id="board-stage">
       <svg id="hex-svg" aria-label="昆蟲棋無限六角棋盤">
-        <defs>
-          <filter id="piece-shadow" x="-22%" y="-22%" width="144%" height="144%">
-            <feDropShadow dx="0" dy="3" stdDeviation="2.8" flood-color="#000000" flood-opacity="0.52" />
-          </filter>
-          <filter id="glow-target" x="-25%" y="-25%" width="150%" height="150%">
-            <feGaussianBlur stdDeviation="2.4" result="blur" />
-            <feComposite in="SourceGraphic" in2="blur" operator="over" />
-          </filter>
-        </defs>
         <g id="viewport">
-          <g id="layer-lastmove"></g>
+          <g id="layer-last"></g>
           <g id="layer-pieces"></g>
           <g id="layer-targets"></g>
-          <g id="layer-overlays"></g>
         </g>
       </svg>
+
+      <!-- 獨立 HiDPI 60fps Canvas 動畫覆蓋層 -->
+      <canvas id="anim-canvas" aria-hidden="true"></canvas>
 
       <!-- 左上精簡對局資訊與線上房號複製膠囊 -->
       <div id="top-left-bar">
@@ -1265,6 +1416,7 @@
         <button id="fab-undo" class="fab-btn" title="悔棋／請求悔棋" aria-label="悔棋" disabled>↩</button>
         <button id="fab-flip" class="fab-btn active" title="180° 面對面翻轉" aria-label="面對面翻轉">⇅</button>
         <button id="fab-sound" class="fab-btn active" title="落子音效開關" aria-label="音效開關">🔊</button>
+        <button id="fab-anim" class="fab-btn active" title="棋步過渡動畫開關" aria-label="動畫開關">✨</button>
         <button id="fab-surrender" class="fab-btn danger hidden" title="投降" aria-label="投降">🏳</button>
         <button id="fab-menu" class="fab-btn" title="主選單與設定" aria-label="主選單">⚙</button>
         <button id="fab-rules" class="fab-btn" title="完整規則說明" aria-label="規則說明">？</button>
@@ -1277,13 +1429,23 @@
         <button id="btn-banner-cancel" class="banner-btn">取消</button>
       </div>
 
-      <!-- 疊壓清單卡片 -->
-      <div id="stack-card">
+      <!-- 棋子狀態與疊壓微提示卡 -->
+      <div id="stack-card" role="status" aria-live="polite">
         <div class="stack-card-head">
-          <span>疊壓清單（由上至下）</span>
+          <div class="info-title-wrap">
+            <span id="info-side-dot" class="side-dot white"></span>
+            <span id="info-piece-name">白方棋子</span>
+          </div>
           <button id="btn-close-stack" class="stack-close" aria-label="關閉">✕</button>
         </div>
-        <div id="stack-list"></div>
+        <div id="info-status-list"></div>
+        <div id="stack-section" style="display:none;">
+          <div class="info-subhead">疊壓順序（由上至下）</div>
+          <div id="stack-list"></div>
+        </div>
+        <div class="info-timer-track">
+          <div id="info-timer-bar" class="info-timer-bar"></div>
+        </div>
       </div>
 
       <!-- 強制跳過（Pass）通知卡 -->
@@ -1311,8 +1473,8 @@
         <div class="tray-header">
           <div class="player-meta">
             <span id="bottom-side-dot" class="side-dot white"></span>
-            <span id="bottom-presence" class="presence-dot"></span>
             <span id="bottom-player-name" class="player-name">白方</span>
+            <span id="bottom-presence" class="presence-pill" aria-live="polite"><span class="presence-lamp"></span><span class="presence-label">在線</span></span>
             <span id="bottom-turn-pill" class="turn-pill">輪到你</span>
             <span id="bottom-queen-warn" class="queen-warn-pill">必下蜂后</span>
           </div>
@@ -1327,135 +1489,132 @@
         <div id="bottom-hand" class="hand-strip"></div>
       </div>
     </section>
-
   </div>
 
   <!-- =========================================================
-       主選單彈窗（線上對戰 / 同機雙人 + 共用規則設定）
+       主選單與開房 / 擴充設定彈窗
        ========================================================= -->
   <div id="menu-modal" class="modal-backdrop open" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
         <div>
           <h2 class="modal-title">昆蟲棋 Hive 競技版</h2>
-          <div class="modal-sub">完整 PLM 擴充 · 線上連線 & 同機雙人</div>
+          <div class="modal-sub">完整 PLM 擴充規則 · 支援線上開房與同機對戰</div>
         </div>
-        <button id="btn-close-menu" class="modal-close-btn" style="display:none;" aria-label="返回對局">✕</button>
+        <button id="btn-close-menu" class="modal-close-btn" style="display:none;" aria-label="返回棋盤">✕</button>
       </div>
-
       <div class="modal-body">
-        <!-- 模式分頁 -->
-        <div class="mode-tabs">
-          <button id="tab-online" class="mode-tab active" type="button">🌐 線上對戰</button>
-          <button id="tab-offline" class="mode-tab" type="button">📱 同機雙人</button>
+        <!-- 對戰模式切換 -->
+        <div class="mode-tabs" role="tablist">
+          <button id="tab-online" class="mode-tab active" type="button">🌐 線上連線對戰</button>
+          <button id="tab-offline" class="mode-tab" type="button">📱 同機雙人競技</button>
         </div>
 
-        <!-- 線上對戰專屬區塊 -->
-        <div id="online-section" class="online-box">
+        <!-- 線上對戰專屬設定區塊 -->
+        <div id="online-section" style="display:flex; flex-direction:column; gap:10px;">
           <div class="fb-status-bar">
             <span id="fb-conn-dot" class="presence-dot show offline"></span>
-            <span id="fb-conn-text">正在連線至 Firebase 伺服器...</span>
+            <span id="fb-conn-text">正在連線至線上伺服器...</span>
           </div>
-
-          <div>
-            <div class="sec-label" style="margin-bottom:5px;"><span>加入現有房間</span></div>
+          <div class="online-box">
+            <div class="sec-label" style="margin-bottom:0;">
+              <span>加入朋友房間</span>
+            </div>
             <div class="join-row">
-              <input id="input-room-code" class="room-input" type="tel" inputmode="numeric" maxlength="6" placeholder="輸入 6 位數房號" />
+              <input id="input-room-code" class="room-input" type="tel" inputmode="numeric" maxlength="6" placeholder="輸入 6 位數房號" autocomplete="off" />
               <button id="btn-join-room" class="btn-join" type="button">加入房間</button>
             </div>
-          </div>
-
-          <div>
-            <div class="sec-label" style="margin-bottom:5px;"><span>建立新房間：房主執棋</span></div>
+            <div class="sec-label" style="margin-bottom:0; margin-top:2px;">
+              <span>建立新房間時我的執色</span>
+            </div>
             <div class="chip-row cols-3">
-              <button class="opt-chip active" data-hostside="W" type="button">執白（先手）</button>
-              <button class="opt-chip" data-hostside="B" type="button">執黑（後手）</button>
-              <button class="opt-chip" data-hostside="R" type="button">隨機分配</button>
+              <button class="opt-chip active" type="button" data-hostside="W">白方先手</button>
+              <button class="opt-chip" type="button" data-hostside="B">黑方後手</button>
+              <button class="opt-chip" type="button" data-hostside="R">隨機分配</button>
             </div>
           </div>
         </div>
 
-        <!-- 共用設定：6 大版本預設 -->
+        <!-- 版本預設選擇 -->
         <div>
           <div class="sec-label">
             <span>擴充版本預設</span>
-            <span id="custom-combo-badge" class="custom-badge" style="display:none;">自訂擴充組合</span>
+            <span id="custom-combo-badge" class="custom-badge" style="display:none;">自訂組合</span>
           </div>
           <div class="preset-grid">
-            <button class="preset-btn" data-preset="std" type="button">
-              <div class="preset-title"><span>基礎版</span><span style="font-size:10px;opacity:.75;">11 子</span></div>
-              <div class="preset-desc">Standard 經典 5 種棋子</div>
+            <button class="preset-btn" type="button" data-preset="std">
+              <div class="preset-title"><span>基礎版 11子</span></div>
+              <div class="preset-desc">蜂后、蟻、甲、蚱、蛛</div>
             </button>
-            <button class="preset-btn" data-preset="m" type="button">
-              <div class="preset-title"><span>蚊子擴充</span><span style="font-size:10px;opacity:.75;">12 子</span></div>
-              <div class="preset-desc">基礎 + 1 蚊子（+M）</div>
+            <button class="preset-btn" type="button" data-preset="m">
+              <div class="preset-title"><span>蚊子版 +M</span></div>
+              <div class="preset-desc">加入蚊子複製變化</div>
             </button>
-            <button class="preset-btn" data-preset="l" type="button">
-              <div class="preset-title"><span>瓢蟲擴充</span><span style="font-size:10px;opacity:.75;">12 子</span></div>
-              <div class="preset-desc">基礎 + 1 瓢蟲（+L）</div>
+            <button class="preset-btn" type="button" data-preset="l">
+              <div class="preset-title"><span>瓢蟲版 +L</span></div>
+              <div class="preset-desc">加入瓢蟲跨巢滲透</div>
             </button>
-            <button class="preset-btn" data-preset="p" type="button">
-              <div class="preset-title"><span>鼠婦擴充</span><span style="font-size:10px;opacity:.75;">12 子</span></div>
-              <div class="preset-desc">基礎 + 1 鼠婦（+P）</div>
+            <button class="preset-btn" type="button" data-preset="p">
+              <div class="preset-title"><span>鼠婦版 +P</span></div>
+              <div class="preset-desc">加入鼠婦搬運防禦</div>
             </button>
-            <button class="preset-btn" data-preset="ml" type="button">
-              <div class="preset-title"><span>雙擴充版</span><span style="font-size:10px;opacity:.75;">13 子</span></div>
-              <div class="preset-desc">基礎 + 蚊子 + 瓢蟲</div>
+            <button class="preset-btn" type="button" data-preset="ml">
+              <div class="preset-title"><span>雙擴充 +ML</span></div>
+              <div class="preset-desc">高機動立體進攻局</div>
             </button>
-            <button class="preset-btn active" data-preset="plm" type="button">
-              <div class="preset-title"><span>完整競賽 PLM</span><span class="std-tag">賽事標準</span></div>
-              <div class="preset-desc">14 子 · 蚊子 + 瓢蟲 + 鼠婦</div>
+            <button class="preset-btn active" type="button" data-preset="plm">
+              <div class="preset-title"><span>PLM 競賽版</span><span class="std-tag">標準</span></div>
+              <div class="preset-desc">蚊＋瓢＋鼠 14子全開</div>
             </button>
           </div>
         </div>
 
-        <!-- 獨立擴充開關 -->
+        <!-- 個別擴充棋子微調 -->
         <div>
-          <div class="sec-label"><span>個別擴充棋子自由混搭</span></div>
+          <div class="sec-label"><span>個別擴充棋子開關</span></div>
           <div class="exp-row">
-            <button class="exp-toggle on" data-exp="M" type="button">
-              <span class="exp-toggle-name">蚊子 (M)</span>
+            <button class="exp-toggle on" type="button" data-exp="M">
+              <span class="exp-toggle-name">🦟 蚊子 (M)</span>
               <span class="exp-toggle-state">已啟用</span>
             </button>
-            <button class="exp-toggle on" data-exp="L" type="button">
-              <span class="exp-toggle-name">瓢蟲 (L)</span>
+            <button class="exp-toggle on" type="button" data-exp="L">
+              <span class="exp-toggle-name">🐞 瓢蟲 (L)</span>
               <span class="exp-toggle-state">已啟用</span>
             </button>
-            <button class="exp-toggle on" data-exp="P" type="button">
-              <span class="exp-toggle-name">鼠婦 (P)</span>
+            <button class="exp-toggle on" type="button" data-exp="P">
+              <span class="exp-toggle-name">🛡️ 鼠婦 (P)</span>
               <span class="exp-toggle-state">已啟用</span>
             </button>
           </div>
         </div>
 
-        <!-- 競技棋鐘預設 -->
+        <!-- 競技棋鐘設定 -->
         <div>
-          <div class="sec-label"><span>競技棋鐘設定</span></div>
+          <div class="sec-label"><span>競技棋鐘（每方時間 + 每步加秒）</span></div>
           <div class="chip-row">
-            <button class="opt-chip active" data-clock="0,0" type="button">不限時</button>
-            <button class="opt-chip" data-clock="300,5" type="button">5分+5秒</button>
-            <button class="opt-chip" data-clock="600,5" type="button">10分+5秒</button>
-            <button class="opt-chip" data-clock="900,10" type="button">15分+10秒</button>
+            <button class="opt-chip active" type="button" data-clock="0,0">不限時</button>
+            <button class="opt-chip" type="button" data-clock="300,5">5分+5s</button>
+            <button class="opt-chip" type="button" data-clock="600,5">10分+5s</button>
+            <button class="opt-chip" type="button" data-clock="900,10">15分+10s</button>
           </div>
         </div>
 
-        <!-- 競賽規則與同機翻轉開關 -->
-        <div style="display:flex; flex-direction:column; gap:8px;">
+        <!-- 規則與顯示開關 -->
+        <div style="display:flex; flex-direction:column; gap:7px;">
           <div class="switch-item">
             <div>
-              <div class="switch-text-main">競賽開局規則（第 1 手禁下蜂后）</div>
-              <div class="switch-text-sub">國際賽事標準，避免過早和局</div>
+              <div class="switch-text-main">賽事標準：第 1 手禁下蜂后</div>
+              <div class="switch-text-sub">避免首手開局過早形成對稱和局</div>
             </div>
             <label class="ios-switch">
               <input id="chk-tournament" type="checkbox" checked />
               <span class="ios-slider"></span>
             </label>
           </div>
-
           <div id="offline-flip-row" class="switch-item" style="display:none;">
             <div>
-              <div class="switch-text-main">180° 面對面桌遊模式</div>
-              <div class="switch-text-sub">上方黑方手牌與狀態列旋轉 180°</div>
+              <div class="switch-text-main">180° 面對面桌遊翻轉</div>
+              <div class="switch-text-sub">上方黑方手牌區倒置，方便兩人對坐</div>
             </div>
             <label class="ios-switch">
               <input id="chk-flip" type="checkbox" checked />
@@ -1470,32 +1629,33 @@
   </div>
 
   <!-- =========================================================
-       等待對手加入彈窗（線上開房用）
+       線上等待對手加入彈窗
        ========================================================= -->
   <div id="waiting-modal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-card" style="max-width:360px;">
       <div class="center-modal-body">
         <div class="go-emoji">📡</div>
-        <h3 class="go-title">等待對手加入房間</h3>
-        <p class="go-desc" id="wait-room-info">請將下方 6 位數房號或邀請連結分享給朋友</p>
+        <h2 class="go-title">等待對手加入房間</h2>
         <div id="wait-code-display" class="wait-room-code">------</div>
+        <p id="wait-room-info" class="go-desc">你是【白方（先手）】</p>
+        <p class="go-desc" style="font-size:12px; color:#94a3b8;">將房號或邀請連結傳給對手，對手進入後即自動開局。</p>
         <div class="btn-grid-2">
           <button id="btn-copy-code" class="secondary-cta" type="button">複製房號</button>
-          <button id="btn-copy-link" class="primary-cta" style="padding:11px 12px; font-size:13px;" type="button">複製邀請連結</button>
+          <button id="btn-copy-link" class="primary-cta" style="padding:11px 12px; font-size:13px;" type="button">分享連結</button>
         </div>
-        <button id="btn-cancel-wait" class="danger-cta" style="margin-top:4px;" type="button">取消並返回選單</button>
+        <button id="btn-cancel-wait" class="danger-cta" style="margin-top:2px;" type="button">取消並返回選單</button>
       </div>
     </div>
   </div>
 
   <!-- =========================================================
-       線上互動請求／確認彈窗（悔棋請求、投降確認）
+       通用確認彈窗（悔棋請求 / 投降確認）
        ========================================================= -->
   <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-card" style="max-width:340px;">
       <div class="center-modal-body">
         <div id="cf-emoji" class="go-emoji">❓</div>
-        <h3 id="cf-title" class="go-title">確認操作</h3>
+        <h2 id="cf-title" class="go-title">確認操作</h2>
         <p id="cf-desc" class="go-desc"></p>
         <div class="btn-grid-2">
           <button id="btn-cf-cancel" class="secondary-cta" type="button">取消</button>
@@ -1564,7 +1724,7 @@
       'use strict';
 
       /* =========================================================
-         1. Firebase 初始化（安全 try/catch，斷網仍可玩同機模式）
+         1. Firebase Realtime Database 初始化與玩家 Client ID
          ========================================================= */
       const firebaseConfig = {
         apiKey: "AIzaSyDrA73lLURYf4gBIn6egz17QsACzkAQp7o",
@@ -1577,108 +1737,112 @@
         measurementId: "G-D3S840VY3C"
       };
 
-      let fbDb = null;
-      let fbConnected = false;
-
-      try {
-        if (typeof firebase !== 'undefined' && firebase.initializeApp) {
-          if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-          fbDb = firebase.database();
-          fbDb.ref('.info/connected').on('value', (snap) => {
-            fbConnected = Boolean(snap.val());
-            updateFirebaseStatusUI();
-            if (fbConnected && online.roomId && online.role !== 'spectator') {
-              registerOnlinePresence();
-            }
-          });
-        }
-      } catch (err) {
-        fbDb = null;
-        fbConnected = false;
-      }
-
-      function getOrCreateClientId() {
+      const CLIENT_ID = (() => {
         try {
           let id = localStorage.getItem('hive_client_id');
           if (!id) {
-            id = 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+            id = 'u_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
             localStorage.setItem('hive_client_id', id);
           }
           return id;
         } catch (e) {
-          return 'c_' + Math.random().toString(36).slice(2, 10);
+          return 'u_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
         }
-      }
-      const CLIENT_ID = getOrCreateClientId();
+      })();
 
-      /* =========================================================
-         2. Web Audio API 輕量合成音效（無外部音檔）
-         ========================================================= */
-      let audioCtx = null;
-      let soundEnabled = true;
+      let fbDb = null;
+      let fbConnected = false;
 
-      function ensureAudio() {
-        if (!soundEnabled) return null;
-        try {
-          if (!audioCtx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) audioCtx = new Ctx();
+      try {
+        if (window.firebase && typeof window.firebase.initializeApp === 'function') {
+          if (!window.firebase.apps || window.firebase.apps.length === 0) {
+            window.firebase.initializeApp(firebaseConfig);
           }
-          if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-          return audioCtx;
-        } catch (e) {
-          return null;
+          fbDb = window.firebase.database();
+          fbDb.ref('.info/connected').on('value', (snap) => {
+            fbConnected = Boolean(snap.val());
+            updateFirebaseStatusUI();
+            if (fbConnected) {
+              registerOnlinePresence();
+            } else if (config.mode === 'online' && (online.role === 'W' || online.role === 'B')) {
+              online.presence[online.role] = false;
+            }
+            if (config.mode === 'online') updatePresenceIndicators();
+          });
         }
-      }
-
-      function playSound(kind) {
-        const ctx = ensureAudio();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-
-        if (kind === 'place' || kind === 'move') {
-          // 暖木質落子敲擊聲
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(kind === 'place' ? 240 : 300, now);
-          osc.frequency.exponentialRampToValueAtTime(95, now + 0.08);
-          gain.gain.setValueAtTime(0.22, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-          osc.start(now);
-          osc.stop(now + 0.095);
-        } else if (kind === 'carry') {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(340, now);
-          osc.frequency.exponentialRampToValueAtTime(520, now + 0.11);
-          gain.gain.setValueAtTime(0.16, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-          osc.start(now);
-          osc.stop(now + 0.14);
-        } else if (kind === 'notify') {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(587.3, now);
-          osc.frequency.setValueAtTime(880, now + 0.07);
-          gain.gain.setValueAtTime(0.12, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-          osc.start(now);
-          osc.stop(now + 0.23);
-        } else if (kind === 'win') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(440, now);
-          osc.frequency.setValueAtTime(554.37, now + 0.1);
-          osc.frequency.setValueAtTime(659.25, now + 0.2);
-          gain.gain.setValueAtTime(0.18, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-          osc.start(now);
-          osc.stop(now + 0.46);
-        }
+      } catch (e) {
+        fbDb = null;
+        fbConnected = false;
       }
 
       /* =========================================================
-         3. 基礎常數、幾何與 8 種昆蟲 SVG
+         2. 輕量 Web Audio 木質落子合成音效引擎（零外部音檔）
+         ========================================================= */
+      let soundEnabled = true;
+      let audioCtx = null;
+
+      function playSound(type) {
+        if (!soundEnabled) return;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          if (type === 'place') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(240, now);
+            osc.frequency.exponentialRampToValueAtTime(110, now + 0.075);
+            gain.gain.setValueAtTime(0.22, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+            osc.start(now);
+            osc.stop(now + 0.09);
+          } else if (type === 'move') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(185, now + 0.065);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+            osc.start(now);
+            osc.stop(now + 0.08);
+          } else if (type === 'carry') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(540, now + 0.09);
+            osc.frequency.exponentialRampToValueAtTime(290, now + 0.16);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+            osc.start(now);
+            osc.stop(now + 0.18);
+          } else if (type === 'notify') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.setValueAtTime(659.25, now + 0.08);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.start(now);
+            osc.stop(now + 0.23);
+          } else if (type === 'win') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.setValueAtTime(659.25, now + 0.11);
+            osc.frequency.setValueAtTime(783.99, now + 0.22);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+            osc.start(now);
+            osc.stop(now + 0.5);
+          }
+        } catch (e) {}
+      }
+
+      /* =========================================================
+         3. 基礎常數、六角軸向座標與 8 種昆蟲向量圖示
          ========================================================= */
       const DIRS = [
         [1, 0], [1, -1], [0, -1],
@@ -1709,25 +1873,229 @@
       const HEX_SIZE = 44;
       const SQRT3 = Math.sqrt(3);
 
-      const keyOf = (q, r) => q + ',' + r;
-      const parseKey = (k) => {
-        const idx = k.indexOf(',');
-        return { q: parseInt(k.slice(0, idx), 10), r: parseInt(k.slice(idx + 1), 10) };
-      };
-      const hexToPixel = (q, r) => ({
-        x: HEX_SIZE * (SQRT3 * q + (SQRT3 / 2) * r),
-        y: HEX_SIZE * (1.5 * r)
-      });
-
-      function hexPoints(cx, cy, size) {
-        let out = '';
+      function keyOf(q, r) { return `${q},${r}`; }
+      function parseKey(k) {
+        const i = k.indexOf(',');
+        return [parseInt(k.slice(0, i), 10), parseInt(k.slice(i + 1), 10)];
+      }
+      function neighborsOf(q, r) {
+        return DIRS.map(([dq, dr]) => [q + dq, r + dr]);
+      }
+      function axialToPixel(q, r) {
+        return { x: HEX_SIZE * SQRT3 * (q + r / 2), y: HEX_SIZE * 1.5 * r };
+      }
+      function hexPoints(cx, cy, size = HEX_SIZE) {
+        const pts = [];
         for (let i = 0; i < 6; i++) {
           const rad = (Math.PI / 180) * (60 * i - 30);
-          out += (i ? ' ' : '') + (cx + size * Math.cos(rad)).toFixed(2) + ',' + (cy + size * Math.sin(rad)).toFixed(2);
+          pts.push(`${(cx + size * Math.cos(rad)).toFixed(2)},${(cy + size * Math.sin(rad)).toFixed(2)}`);
         }
-        return out;
+        return pts.join(' ');
       }
 
+      // 預計算單位六角頂點（供 60fps 動畫層精靈使用）
+      const UNIT_HEX_X = new Float32Array(6);
+      const UNIT_HEX_Y = new Float32Array(6);
+      for (let i = 0; i < 6; i++) {
+        const rad = (Math.PI / 180) * (60 * i - 30);
+        UNIT_HEX_X[i] = Math.cos(rad);
+        UNIT_HEX_Y[i] = Math.sin(rad);
+      }
+
+      function traceHexPath(ctx, cx, cy, size) {
+        ctx.beginPath();
+        ctx.moveTo(cx + size * UNIT_HEX_X[0], cy + size * UNIT_HEX_Y[0]);
+        for (let i = 1; i < 6; i++) {
+          ctx.lineTo(cx + size * UNIT_HEX_X[i], cy + size * UNIT_HEX_Y[i]);
+        }
+        ctx.closePath();
+      }
+
+      function drawEllipse(ctx, cx, cy, rx, ry, doFill, doStroke) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(rx, ry);
+        ctx.beginPath();
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+        ctx.restore();
+        if (doFill) ctx.fill();
+        if (doStroke) ctx.stroke();
+      }
+
+      // 動畫層同步精靈繪製函式
+      function drawInsectOnCtx(ctx, type, stroke, fill) {
+        ctx.save();
+        ctx.strokeStyle = stroke;
+        ctx.fillStyle = fill;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (type === 'Q') {
+          ctx.lineWidth = 2;
+          ctx.save();
+          ctx.globalAlpha = 0.38;
+          ctx.beginPath();
+          ctx.moveTo(-7, -1); ctx.bezierCurveTo(-16, -7, -17.5, 3, -7.5, 5.5);
+          ctx.moveTo(7, -1); ctx.bezierCurveTo(16, -7, 17.5, 3, 7.5, 5.5);
+          ctx.fill();
+          ctx.restore();
+          ctx.beginPath();
+          ctx.moveTo(-7, -1); ctx.bezierCurveTo(-16, -7, -17.5, 3, -7.5, 5.5);
+          ctx.moveTo(7, -1); ctx.bezierCurveTo(16, -7, 17.5, 3, 7.5, 5.5);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-8, -14); ctx.lineTo(-4.8, -9); ctx.lineTo(0, -15.5);
+          ctx.lineTo(4.8, -9); ctx.lineTo(8, -14); ctx.lineTo(7, -7); ctx.lineTo(-7, -7);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          drawEllipse(ctx, 0, 4.2, 6.8, 9.8, true, true);
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-6, 1); ctx.lineTo(6, 1);
+          ctx.moveTo(-6, 6); ctx.lineTo(6, 6);
+          ctx.moveTo(-4, 10.2); ctx.lineTo(4, 10.2);
+          ctx.stroke();
+        } else if (type === 'A') {
+          ctx.lineWidth = 1.9;
+          ctx.beginPath();
+          ctx.moveTo(-2, -13); ctx.lineTo(-6, -18);
+          ctx.moveTo(2, -13); ctx.lineTo(6, -18);
+          ctx.moveTo(-3, -3); ctx.lineTo(-11, -7);
+          ctx.moveTo(3, -3); ctx.lineTo(11, -7);
+          ctx.moveTo(-3, 0); ctx.lineTo(-12, 1);
+          ctx.moveTo(3, 0); ctx.lineTo(12, 1);
+          ctx.moveTo(-4, 4); ctx.lineTo(-11, 10);
+          ctx.moveTo(4, 4); ctx.lineTo(11, 10);
+          ctx.stroke();
+          drawEllipse(ctx, 0, -10, 4, 4, true, true);
+          drawEllipse(ctx, 0, -1, 3.2, 4.4, true, true);
+          drawEllipse(ctx, 0, 9, 5, 6.2, true, true);
+        } else if (type === 'B') {
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-4, -11); ctx.lineTo(-7.5, -16.5);
+          ctx.moveTo(4, -11); ctx.lineTo(7.5, -16.5);
+          ctx.stroke();
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-9, -4); ctx.lineTo(-14, -8);
+          ctx.moveTo(9, -4); ctx.lineTo(14, -8);
+          ctx.moveTo(-9.5, 2); ctx.lineTo(-14.5, 3);
+          ctx.moveTo(9.5, 2); ctx.lineTo(14.5, 3);
+          ctx.moveTo(-8, 8); ctx.lineTo(-13, 13);
+          ctx.moveTo(8, 8); ctx.lineTo(13, 13);
+          ctx.stroke();
+          ctx.lineWidth = 2;
+          drawEllipse(ctx, 0, 2, 9.2, 11.2, true, true);
+          ctx.beginPath();
+          ctx.moveTo(-9, -3); ctx.quadraticCurveTo(0, -6, 9, -3);
+          ctx.moveTo(0, -4.5); ctx.lineTo(0, 13);
+          ctx.stroke();
+        } else if (type === 'G') {
+          ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.moveTo(-2, -11); ctx.lineTo(-6, -17);
+          ctx.moveTo(2, -11); ctx.lineTo(6, -17);
+          ctx.moveTo(-4, -4); ctx.lineTo(-10, -8);
+          ctx.moveTo(4, -4); ctx.lineTo(10, -8);
+          ctx.stroke();
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-4, 2); ctx.lineTo(-13, -7); ctx.lineTo(-11, 11.5);
+          ctx.moveTo(4, 2); ctx.lineTo(13, -7); ctx.lineTo(11, 11.5);
+          ctx.stroke();
+          ctx.lineWidth = 2;
+          drawEllipse(ctx, 0, 0.5, 4, 11.8, true, true);
+        } else if (type === 'S') {
+          ctx.lineWidth = 1.9;
+          ctx.beginPath();
+          ctx.moveTo(-4, -8); ctx.lineTo(-12, -14);
+          ctx.moveTo(4, -8); ctx.lineTo(12, -14);
+          ctx.moveTo(-4, -5); ctx.lineTo(-14, -6);
+          ctx.moveTo(4, -5); ctx.lineTo(14, -6);
+          ctx.moveTo(-5, -1); ctx.lineTo(-14, 3);
+          ctx.moveTo(5, -1); ctx.lineTo(14, 3);
+          ctx.moveTo(-5, 4); ctx.lineTo(-12, 13);
+          ctx.moveTo(5, 4); ctx.lineTo(12, 13);
+          ctx.stroke();
+          drawEllipse(ctx, 0, -6, 4.3, 4.3, true, true);
+          drawEllipse(ctx, 0, 5.5, 6.6, 7.6, true, true);
+        } else if (type === 'M') {
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, -12); ctx.lineTo(0, -19);
+          ctx.stroke();
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-2.5, -7); ctx.lineTo(-11, -13);
+          ctx.moveTo(2.5, -7); ctx.lineTo(11, -13);
+          ctx.moveTo(-2.5, 2); ctx.lineTo(-13, 8); ctx.lineTo(-11, 15);
+          ctx.moveTo(2.5, 2); ctx.lineTo(13, 8); ctx.lineTo(11, 15);
+          ctx.stroke();
+          ctx.lineWidth = 1.8;
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+          ctx.beginPath();
+          ctx.moveTo(-2, -4); ctx.bezierCurveTo(-13, -9, -16, 0, -5, 4); ctx.closePath();
+          ctx.moveTo(2, -4); ctx.bezierCurveTo(13, -9, 16, 0, 5, 4); ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+          ctx.beginPath();
+          ctx.moveTo(-2, -4); ctx.bezierCurveTo(-13, -9, -16, 0, -5, 4); ctx.closePath();
+          ctx.moveTo(2, -4); ctx.bezierCurveTo(13, -9, 16, 0, 5, 4); ctx.closePath();
+          ctx.stroke();
+          drawEllipse(ctx, 0, -9.5, 2.7, 2.7, true, true);
+          drawEllipse(ctx, 0, 3.5, 2.6, 10.2, true, true);
+        } else if (type === 'L') {
+          ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.moveTo(-3, -12.5); ctx.lineTo(-6, -16.5);
+          ctx.moveTo(3, -12.5); ctx.lineTo(6, -16.5);
+          ctx.moveTo(-10, -2); ctx.lineTo(-14, -4);
+          ctx.moveTo(10, -2); ctx.lineTo(14, -4);
+          ctx.moveTo(-10.5, 4); ctx.lineTo(-14.5, 6);
+          ctx.moveTo(10.5, 4); ctx.lineTo(14.5, 6);
+          ctx.stroke();
+          ctx.lineWidth = 1.9;
+          drawEllipse(ctx, 0, -8.5, 6, 4.5, true, true);
+          drawEllipse(ctx, 0, 2.5, 10.5, 10.5, true, true);
+          ctx.beginPath();
+          ctx.moveTo(0, -8); ctx.lineTo(0, 13);
+          ctx.stroke();
+          ctx.fillStyle = stroke;
+          drawEllipse(ctx, -4.8, -1.5, 1.7, 1.7, true, false);
+          drawEllipse(ctx, 4.8, -1.5, 1.7, 1.7, true, false);
+          drawEllipse(ctx, -4.8, 5.8, 1.7, 1.7, true, false);
+          drawEllipse(ctx, 4.8, 5.8, 1.7, 1.7, true, false);
+        } else if (type === 'P') {
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-3, -12); ctx.lineTo(-7, -16.5);
+          ctx.moveTo(3, -12); ctx.lineTo(7, -16.5);
+          ctx.stroke();
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-8.5, -5); ctx.lineTo(-13, -6);
+          ctx.moveTo(8.5, -5); ctx.lineTo(13, -6);
+          ctx.moveTo(-9, 0); ctx.lineTo(-13.5, 0.5);
+          ctx.moveTo(9, 0); ctx.lineTo(13.5, 0.5);
+          ctx.moveTo(-8.5, 5.5); ctx.lineTo(-13, 7);
+          ctx.moveTo(8.5, 5.5); ctx.lineTo(13, 7);
+          ctx.stroke();
+          ctx.lineWidth = 1.9;
+          drawEllipse(ctx, 0, 1, 8.6, 12.5, true, true);
+          ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.moveTo(-7.5, -5); ctx.quadraticCurveTo(0, -2.5, 7.5, -5);
+          ctx.moveTo(-8.5, 0); ctx.quadraticCurveTo(0, 2.5, 8.5, 0);
+          ctx.moveTo(-8, 5); ctx.quadraticCurveTo(0, 7.5, 8, 5);
+          ctx.moveTo(-6, 9.5); ctx.quadraticCurveTo(0, 11.5, 6, 9.5);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 棋盤與手牌區高解析度向量 SVG 圖示
       function getInsectSVG(type, stroke, fill) {
         switch (type) {
           case 'Q':
@@ -1799,7 +2167,7 @@
       }
 
       /* =========================================================
-         4. 官方規則引擎（基礎版 + PLM 完整實作）
+         4. 嚴格官方規則引擎（基礎 5 子 + PLM 完整規則）
          ========================================================= */
       function topPiece(board, key) {
         const st = board.get(key);
@@ -1813,38 +2181,35 @@
 
       function findArticulationPoints(board) {
         const ap = new Set();
-        if (board.size <= 2) return ap;
+        const keys = Array.from(board.keys());
+        if (keys.length <= 2) return ap;
+
         const disc = new Map();
         const low = new Map();
         let timer = 0;
-        const startKey = board.keys().next().value;
 
-        function dfs(uKey, parentKey) {
-          const d = timer++;
-          disc.set(uKey, d);
-          low.set(uKey, d);
+        function dfs(u, parent) {
+          disc.set(u, timer);
+          low.set(u, timer);
+          timer++;
           let children = 0;
-          const u = parseKey(uKey);
+          const [uq, ur] = parseKey(u);
+
           for (let i = 0; i < 6; i++) {
-            const vKey = keyOf(u.q + DIRS[i][0], u.r + DIRS[i][1]);
-            if (!board.has(vKey) || vKey === parentKey) continue;
-            if (disc.has(vKey)) {
-              const dv = disc.get(vKey);
-              if (dv < low.get(uKey)) low.set(uKey, dv);
+            const v = keyOf(uq + DIRS[i][0], ur + DIRS[i][1]);
+            if (!board.has(v) || v === parent) continue;
+            if (disc.has(v)) {
+              low.set(u, Math.min(low.get(u), disc.get(v)));
             } else {
               children++;
-              dfs(vKey, uKey);
-              const lv = low.get(vKey);
-              if (lv < low.get(uKey)) low.set(uKey, lv);
-              if (parentKey === null) {
-                if (children > 1) ap.add(uKey);
-              } else if (lv >= d) {
-                ap.add(uKey);
-              }
+              dfs(v, u);
+              low.set(u, Math.min(low.get(u), low.get(v)));
+              if (parent === null && children > 1) ap.add(u);
+              if (parent !== null && low.get(v) >= disc.get(u)) ap.add(u);
             }
           }
         }
-        dfs(startKey, null);
+        dfs(keys[0], null);
         return ap;
       }
 
@@ -1856,23 +2221,22 @@
         return !ap.has(key);
       }
 
-      function canGroundSlide(board, q, r, dirIdx) {
-        const dq = DIRS[dirIdx][0];
-        const dr = DIRS[dirIdx][1];
-        if (board.has(keyOf(q + dq, r + dr))) return false;
-        const cDir = DIRS[(dirIdx + 5) % 6];
-        const dDir = DIRS[(dirIdx + 1) % 6];
-        const hasC = board.has(keyOf(q + cDir[0], r + cDir[1]));
-        const hasD = board.has(keyOf(q + dDir[0], r + dDir[1]));
+      function canGroundSlide(board, aq, ar, dirIdx) {
+        const [dq, dr] = DIRS[dirIdx];
+        if (board.has(keyOf(aq + dq, ar + dr))) return false;
+        const [cq, cr] = DIRS[(dirIdx + 5) % 6];
+        const [eq, er] = DIRS[(dirIdx + 1) % 6];
+        const hasC = board.has(keyOf(aq + cq, ar + cr));
+        const hasD = board.has(keyOf(aq + eq, ar + er));
         return hasC !== hasD;
       }
 
-      function canElevatedStep(board, q, r, dirIdx, hFrom, hTo) {
-        const hGate = hFrom > hTo ? hFrom : hTo;
-        const cDir = DIRS[(dirIdx + 5) % 6];
-        const dDir = DIRS[(dirIdx + 1) % 6];
-        const hC = stackHeight(board, keyOf(q + cDir[0], r + cDir[1]));
-        const hD = stackHeight(board, keyOf(q + dDir[0], r + dDir[1]));
+      function canElevatedStep(board, aq, ar, dirIdx, hFrom, hTo) {
+        const hGate = Math.max(hFrom, hTo);
+        const [cq, cr] = DIRS[(dirIdx + 5) % 6];
+        const [eq, er] = DIRS[(dirIdx + 1) % 6];
+        const hC = stackHeight(board, keyOf(aq + cq, ar + cr));
+        const hD = stackHeight(board, keyOf(aq + eq, ar + er));
         if (hC > hGate && hD > hGate) return false;
         if (hFrom === 0 && hTo === 0 && hC === 0 && hD === 0) return false;
         return true;
@@ -1881,47 +2245,50 @@
       function getLegalPlacements(board, player) {
         if (board.size === 0) return [keyOf(0, 0)];
         if (board.size === 1) {
-          const p = parseKey(board.keys().next().value);
-          return DIRS.map(([dq, dr]) => keyOf(p.q + dq, p.r + dr));
+          const [q, r] = parseKey(board.keys().next().value);
+          return neighborsOf(q, r).map(([nq, nr]) => keyOf(nq, nr));
         }
-        const candidates = new Set();
-        for (const k of board.keys()) {
-          const p = parseKey(k);
-          for (let i = 0; i < 6; i++) {
-            const nk = keyOf(p.q + DIRS[i][0], p.r + DIRS[i][1]);
-            if (!board.has(nk)) candidates.add(nk);
-          }
-        }
+
+        // 只掃描頂層為己方顏色的棋子鄰格，跳過敵方棋子周圍空格
+        const checked = new Set();
         const valid = [];
-        for (const ck of candidates) {
-          const p = parseKey(ck);
-          let touchesOwn = false;
-          let touchesEnemy = false;
+        for (const [k, st] of board.entries()) {
+          if (!st || st.length === 0 || st[st.length - 1].player !== player) continue;
+          const [q, r] = parseKey(k);
           for (let i = 0; i < 6; i++) {
-            const tp = topPiece(board, keyOf(p.q + DIRS[i][0], p.r + DIRS[i][1]));
-            if (tp) {
-              if (tp.player === player) touchesOwn = true;
-              else { touchesEnemy = true; break; }
+            const nq = q + DIRS[i][0];
+            const nr = r + DIRS[i][1];
+            const nk = keyOf(nq, nr);
+            if (board.has(nk) || checked.has(nk)) continue;
+            checked.add(nk);
+
+            // 既已確定接觸己方頂層棋，只需檢查是否碰到敵方頂層棋並提早跳出
+            let touchesEnemy = false;
+            for (let j = 0; j < 6; j++) {
+              const tp = topPiece(board, keyOf(nq + DIRS[j][0], nr + DIRS[j][1]));
+              if (tp && tp.player !== player) {
+                touchesEnemy = true;
+                break;
+              }
             }
+            if (!touchesEnemy) valid.push(nk);
           }
-          if (touchesOwn && !touchesEnemy) valid.push(ck);
         }
         return valid;
       }
 
       function getMovesAsType(board, fromKey, asType) {
-        const origin = parseKey(fromKey);
-        const q = origin.q;
-        const r = origin.r;
-
+        const [fq, fr] = parseKey(fromKey);
         if (asType === 'G') {
           const res = [];
           for (let d = 0; d < 6; d++) {
-            const dq = DIRS[d][0];
-            const dr = DIRS[d][1];
+            const [dq, dr] = DIRS[d];
             let step = 1;
-            while (step <= 64 && board.has(keyOf(q + dq * step, r + dr * step))) step++;
-            if (step > 1 && step <= 64) res.push(keyOf(q + dq * step, r + dr * step));
+            let nq = fq + dq, nr = fr + dr;
+            while (step <= 64 && board.has(keyOf(nq, nr))) {
+              nq += dq; nr += dr; step++;
+            }
+            if (step > 1 && step <= 64) res.push(keyOf(nq, nr));
           }
           return res;
         }
@@ -1930,9 +2297,11 @@
           const res = [];
           const hFrom = stackHeight(board, fromKey) - 1;
           for (let d = 0; d < 6; d++) {
-            const toKey = keyOf(q + DIRS[d][0], r + DIRS[d][1]);
-            const hTo = stackHeight(board, toKey);
-            if (canElevatedStep(board, q, r, d, hFrom, hTo)) res.push(toKey);
+            const [dq, dr] = DIRS[d];
+            const toKey = keyOf(fq + dq, fr + dr);
+            if (canElevatedStep(board, fq, fr, d, hFrom, stackHeight(board, toKey))) {
+              res.push(toKey);
+            }
           }
           return res;
         }
@@ -1946,27 +2315,24 @@
         try {
           if (asType === 'Q' || asType === 'P') {
             for (let d = 0; d < 6; d++) {
-              if (canGroundSlide(board, q, r, d)) {
-                targets.add(keyOf(q + DIRS[d][0], r + DIRS[d][1]));
+              if (canGroundSlide(board, fq, fr, d)) {
+                targets.add(keyOf(fq + DIRS[d][0], fr + DIRS[d][1]));
               }
             }
           } else if (asType === 'A') {
             const visited = new Set([fromKey]);
-            const queue = [{ q, r }];
+            const queue = [[fq, fr]];
             let head = 0;
-            let guard = 0;
-            while (head < queue.length && guard < 450) {
-              const cur = queue[head++];
-              guard++;
+            while (head < queue.length && head < 450) {
+              const [cq, cr] = queue[head++];
               for (let d = 0; d < 6; d++) {
-                if (canGroundSlide(board, cur.q, cur.r, d)) {
-                  const nq = cur.q + DIRS[d][0];
-                  const nr = cur.r + DIRS[d][1];
+                if (canGroundSlide(board, cq, cr, d)) {
+                  const nq = cq + DIRS[d][0], nr = cr + DIRS[d][1];
                   const nk = keyOf(nq, nr);
                   if (!visited.has(nk)) {
                     visited.add(nk);
                     targets.add(nk);
-                    queue.push({ q: nq, r: nr });
+                    queue.push([nq, nr]);
                   }
                 }
               }
@@ -1977,8 +2343,7 @@
               if (depth === 3) { targets.add(keyOf(cq, cr)); return; }
               for (let d = 0; d < 6; d++) {
                 if (canGroundSlide(board, cq, cr, d)) {
-                  const nq = cq + DIRS[d][0];
-                  const nr = cr + DIRS[d][1];
+                  const nq = cq + DIRS[d][0], nr = cr + DIRS[d][1];
                   const nk = keyOf(nq, nr);
                   if (!visitedPath.has(nk)) {
                     visitedPath.add(nk);
@@ -1988,27 +2353,22 @@
                 }
               }
             }
-            dfsSpider(q, r, 0);
+            dfsSpider(fq, fr, 0);
           } else if (asType === 'L') {
             for (let d1 = 0; d1 < 6; d1++) {
-              const q1 = q + DIRS[d1][0];
-              const r1 = r + DIRS[d1][1];
+              const q1 = fq + DIRS[d1][0], r1 = fr + DIRS[d1][1];
               const k1 = keyOf(q1, r1);
               const h1 = stackHeight(board, k1);
-              if (h1 === 0) continue;
-              if (!canElevatedStep(board, q, r, d1, 0, h1)) continue;
+              if (h1 === 0 || !canElevatedStep(board, fq, fr, d1, 0, h1)) continue;
 
               for (let d2 = 0; d2 < 6; d2++) {
-                const q2 = q1 + DIRS[d2][0];
-                const r2 = r1 + DIRS[d2][1];
+                const q2 = q1 + DIRS[d2][0], r2 = r1 + DIRS[d2][1];
                 const k2 = keyOf(q2, r2);
                 const h2 = stackHeight(board, k2);
-                if (h2 === 0) continue;
-                if (!canElevatedStep(board, q1, r1, d2, h1, h2)) continue;
+                if (h2 === 0 || !canElevatedStep(board, q1, r1, d2, h1, h2)) continue;
 
                 for (let d3 = 0; d3 < 6; d3++) {
-                  const q3 = q2 + DIRS[d3][0];
-                  const r3 = r2 + DIRS[d3][1];
+                  const q3 = q2 + DIRS[d3][0], r3 = r2 + DIRS[d3][1];
                   const k3 = keyOf(q3, r3);
                   if (k3 === fromKey || board.has(k3)) continue;
                   if (canElevatedStep(board, q2, r2, d3, h2, 0)) targets.add(k3);
@@ -2030,10 +2390,9 @@
         if (p.id === stunnedPieceId) return false;
         if (p.type === 'P') return true;
         if (p.type === 'M') {
-          const pos = parseKey(key);
-          for (let d = 0; d < 6; d++) {
-            const nk = keyOf(pos.q + DIRS[d][0], pos.r + DIRS[d][1]);
-            const nSt = board.get(nk);
+          const [q, r] = parseKey(key);
+          for (const [nq, nr] of neighborsOf(q, r)) {
+            const nSt = board.get(keyOf(nq, nr));
             if (nSt && nSt.length === 1 && nSt[0].type === 'P') return true;
           }
         }
@@ -2043,20 +2402,20 @@
       function getPillbugCarryMap(board, carrierKey, stunnedPieceId, artPoints) {
         const carryMap = new Map();
         if (!canActAsPillbugCarrier(board, carrierKey, stunnedPieceId)) return carryMap;
-        const cPos = parseKey(carrierKey);
         const ap = artPoints || findArticulationPoints(board);
+        const [pq, pr] = parseKey(carrierKey);
 
         const validDrops = [];
         for (let d = 0; d < 6; d++) {
-          const dk = keyOf(cPos.q + DIRS[d][0], cPos.r + DIRS[d][1]);
+          const dq = pq + DIRS[d][0], dr = pr + DIRS[d][1];
+          const dk = keyOf(dq, dr);
           if (board.has(dk)) continue;
-          if (canElevatedStep(board, cPos.q, cPos.r, d, 1, 0)) validDrops.push(dk);
+          if (canElevatedStep(board, pq, pr, d, 1, 0)) validDrops.push(dk);
         }
         if (validDrops.length === 0) return carryMap;
 
         for (let d = 0; d < 6; d++) {
-          const tq = cPos.q + DIRS[d][0];
-          const tr = cPos.r + DIRS[d][1];
+          const tq = pq + DIRS[d][0], tr = pr + DIRS[d][1];
           const tk = keyOf(tq, tr);
           const tSt = board.get(tk);
           if (!tSt || tSt.length !== 1) continue;
@@ -2078,16 +2437,16 @@
 
         if (tp.type === 'M') {
           if (st.length >= 2) return getMovesAsType(board, fromKey, 'B');
-          const pos = parseKey(fromKey);
+          const [fq, fr] = parseKey(fromKey);
           const adjTypes = new Set();
-          for (let d = 0; d < 6; d++) {
-            const adj = topPiece(board, keyOf(pos.q + DIRS[d][0], pos.r + DIRS[d][1]));
+          for (const [nq, nr] of neighborsOf(fq, fr)) {
+            const adj = topPiece(board, keyOf(nq, nr));
             if (adj && adj.type !== 'M') adjTypes.add(adj.type);
           }
           if (adjTypes.size === 0) return [];
           const union = new Set();
           for (const t of adjTypes) {
-            for (const dk of getMovesAsType(board, fromKey, t)) union.add(dk);
+            for (const dest of getMovesAsType(board, fromKey, t)) union.add(dest);
           }
           return Array.from(union);
         }
@@ -2100,14 +2459,16 @@
         const mustQueen = !queenPlaced && turnsTaken[player] >= 3;
         const forbidQueen = tournamentRule && turnsTaken[player] === 0;
 
-        if (getLegalPlacements(board, player).length > 0) {
-          for (const t of ALL_TYPES) {
-            if (hand[t] <= 0) continue;
-            if (mustQueen && t !== 'Q') continue;
-            if (forbidQueen && t === 'Q') continue;
-            return true;
-          }
+        let hasUsableHandPiece = false;
+        for (const t of ALL_TYPES) {
+          if (hand[t] <= 0) continue;
+          if (mustQueen && t !== 'Q') continue;
+          if (forbidQueen && t === 'Q') continue;
+          hasUsableHandPiece = true;
+          break;
         }
+        if (hasUsableHandPiece && getLegalPlacements(board, player).length > 0) return true;
+
         if (queenPlaced) {
           const ap = findArticulationPoints(board);
           for (const k of board.keys()) {
@@ -2124,62 +2485,49 @@
         for (const [k, st] of board.entries()) {
           for (let i = 0; i < st.length; i++) {
             if (st[i].player === player && st[i].type === 'Q') {
-              const pos = parseKey(k);
+              const [q, r] = parseKey(k);
               let surround = 0;
-              for (let d = 0; d < 6; d++) {
-                if (board.has(keyOf(pos.q + DIRS[d][0], pos.r + DIRS[d][1]))) surround++;
+              for (const [nq, nr] of neighborsOf(q, r)) {
+                if (board.has(keyOf(nq, nr))) surround++;
               }
-              return { key: k, q: pos.q, r: pos.r, surround, covered: i < st.length - 1 };
+              return { key: k, surround, covered: i < st.length - 1 };
             }
           }
         }
-        return { key: null, q: 0, r: 0, surround: 0, covered: false };
+        return { key: null, surround: 0, covered: false };
       }
 
       function computePositionHash(board, turn, stunnedPieceId, includeStun) {
-        if (board.size === 0) return 'EMPTY|' + turn;
+        if (board.size === 0) return `EMPTY|${turn}`;
         let minQ = Infinity, minR = Infinity;
         const entries = [];
         for (const [k, st] of board.entries()) {
-          const pos = parseKey(k);
-          if (pos.q < minQ) minQ = pos.q;
-          if (pos.r < minR) minR = pos.r;
+          const [q, r] = parseKey(k);
+          if (q < minQ) minQ = q;
+          if (r < minR) minR = r;
           let code = '';
           let stunMark = '';
           for (let i = 0; i < st.length; i++) {
             code += st[i].player + st[i].type;
             if (includeStun && stunnedPieceId && st[i].id === stunnedPieceId) stunMark = '@' + i;
           }
-          entries.push({ q: pos.q, r: pos.r, code: code + stunMark });
+          entries.push({ q, r, code: code + stunMark });
         }
         entries.sort((a, b) => (a.q - b.q) || (a.r - b.r));
-        let out = turn + '|';
-        for (const e of entries) out += (e.q - minQ) + ',' + (e.r - minR) + ':' + e.code + ';';
-        return out;
+        return turn + '|' + entries.map(e => `${e.q - minQ},${e.r - minR}:${e.code}`).join(';');
       }
 
       /* =========================================================
-         5. 遊戲狀態、模式設定與線上狀態管理
+         5. 遊戲全域設定、盤面狀態與線上房間狀態管理
          ========================================================= */
       const config = {
-        mode: 'offline', // 'online' | 'offline'
+        mode: 'offline',
         expansions: { M: true, L: true, P: true },
         tournamentRule: true,
         tabletopFlip: true,
         timeLimitSec: 0,
-        incrementSec: 0
-      };
-
-      const online = {
-        roomId: null,
-        roomRef: null,
-        role: null, // 'W' | 'B' | 'spectator'
-        status: 'idle', // 'idle' | 'waiting' | 'playing' | 'finished'
-        presence: { W: false, B: false },
-        appliedMoveCount: 0,
-        lastSyncTurnStartTs: 0,
-        roomData: null,
-        undoModalShownId: null
+        incrementSec: 0,
+        animEnabled: true
       };
 
       const state = {
@@ -2192,23 +2540,36 @@
         stunnedPieceId: null,
         consecutivePasses: 0,
         lastMove: null,
-        history: [],
         positionCounts: new Map(),
+        clocks: { W: 0, B: 0 },
+        clockPaused: false,
+        history: [],
         gameOver: false,
         winner: null,
         winReason: '',
-
+        hasStartedOnce: false,
+        modalOpenCount: 1,
         selectedHandType: null,
         selectedBoardKey: null,
         normalTargets: [],
         carryMap: new Map(),
         selectedCarryTargetKey: null,
         carryDropTargets: [],
+        animatingKey: null
+      };
 
-        clocks: { W: 0, B: 0 },
-        clockPaused: false,
-        modalOpenCount: 1,
-        hasStartedOnce: false
+      const online = {
+        roomId: null,
+        roomRef: null,
+        role: null,
+        status: 'idle',
+        players: { W: null, B: null },
+        presence: { W: false, B: false },
+        prevOpponentOnline: null,
+        appliedMoveCount: 0,
+        roomData: null,
+        undoModalShownId: null,
+        lastSyncTurnStartTs: 0
       };
 
       function getActiveTypes() {
@@ -2217,18 +2578,6 @@
         if (config.expansions.L) list.push('L');
         if (config.expansions.P) list.push('P');
         return list;
-      }
-
-      function getVersionLabel() {
-        const { M, L, P } = config.expansions;
-        for (const k of Object.keys(PRESETS)) {
-          if (PRESETS[k].M === M && PRESETS[k].L === L && PRESETS[k].P === P) return PRESETS[k].label;
-        }
-        const tags = [];
-        if (M) tags.push('M');
-        if (L) tags.push('L');
-        if (P) tags.push('P');
-        return '自訂 +' + tags.join('');
       }
 
       function createInitialHand() {
@@ -2240,15 +2589,24 @@
         };
       }
 
-      /**
-       * 依目前模式決定上下方分別對應哪一方棋子：
-       * - 同機模式：上方固定黑方 (B)、下方固定白方 (W)
-       * - 線上模式：自己固定在下方、對手固定在上方（觀戰者則白下黑上）
-       */
+      function getVersionLabel() {
+        for (const p of Object.values(PRESETS)) {
+          if (p.M === config.expansions.M && p.L === config.expansions.L && p.P === config.expansions.P) {
+            return p.label;
+          }
+        }
+        let tag = '';
+        if (config.expansions.M) tag += 'M';
+        if (config.expansions.L) tag += 'L';
+        if (config.expansions.P) tag += 'P';
+        return tag ? `自訂 +${tag}` : '基礎版 11子';
+      }
+
       function getBottomSide() {
         if (config.mode === 'online' && online.role === 'B') return 'B';
         return 'W';
       }
+
       function getTopSide() {
         return getBottomSide() === 'W' ? 'B' : 'W';
       }
@@ -2256,8 +2614,7 @@
       function isMyControlTurn() {
         if (state.gameOver) return false;
         if (config.mode === 'offline') return !state.clockPaused;
-        if (online.status !== 'playing') return false;
-        return online.role === state.turn;
+        return online.status === 'playing' && online.role === state.turn;
       }
 
       function clearSelection() {
@@ -2271,6 +2628,8 @@
       }
 
       function resetBoardStateOnly() {
+        cancelActiveAnimation();
+        hidePieceInfoCard();
         state.board = new Map();
         state.hands = { W: createInitialHand(), B: createInitialHand() };
         state.turn = 'W';
@@ -2280,23 +2639,27 @@
         state.stunnedPieceId = null;
         state.consecutivePasses = 0;
         state.lastMove = null;
-        state.history = [];
         state.positionCounts = new Map();
+        state.clocks = { W: config.timeLimitSec, B: config.timeLimitSec };
+        state.clockPaused = false;
+        state.history = [];
         state.gameOver = false;
         state.winner = null;
         state.winReason = '';
-        state.clocks = { W: config.timeLimitSec, B: config.timeLimitSec };
-        state.clockPaused = false;
         clearSelection();
       }
 
-      function saveSnapshot() {
-        const boardCopy = new Map();
-        for (const [k, st] of state.board.entries()) {
-          boardCopy.set(k, st.map(p => ({ id: p.id, player: p.player, type: p.type })));
+      function cloneBoard(board) {
+        const copy = new Map();
+        for (const [k, st] of board.entries()) {
+          copy.set(k, st.map(p => ({ id: p.id, player: p.player, type: p.type })));
         }
+        return copy;
+      }
+
+      function saveSnapshot() {
         state.history.push({
-          board: boardCopy,
+          board: cloneBoard(state.board),
           hands: { W: { ...state.hands.W }, B: { ...state.hands.B } },
           turn: state.turn,
           turnsTaken: { ...state.turnsTaken },
@@ -2308,9 +2671,11 @@
           positionCounts: new Map(state.positionCounts),
           clocks: { ...state.clocks }
         });
+        if (state.history.length > 200) state.history.shift();
       }
 
       function restoreSnapshot(snap) {
+        cancelActiveAnimation();
         state.board = snap.board;
         state.hands = snap.hands;
         state.turn = snap.turn;
@@ -2329,11 +2694,538 @@
       }
 
       /* =========================================================
+         5.5 獨立 HiDPI 60fps Canvas 動畫覆蓋層（預渲染精靈 + 零 SVG 重繪）
+         ========================================================= */
+      const stageEl = document.getElementById('board-stage');
+      const animCanvas = document.getElementById('anim-canvas');
+      const animCtx = animCanvas.getContext('2d');
+      let animCanvasW = 0;
+      let animCanvasH = 0;
+      let animCanvasDpr = 1;
+
+      let activeAnimRaf = null;
+      let activeCamRaf = null;
+      let pendingAnimSpec = null;
+
+      function resizeAnimCanvas() {
+        const rect = stageEl.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        animCanvasDpr = Math.min(window.devicePixelRatio || 1, 3);
+        animCanvasW = rect.width;
+        animCanvasH = rect.height;
+        const pw = Math.round(animCanvasW * animCanvasDpr);
+        const ph = Math.round(animCanvasH * animCanvasDpr);
+        if (animCanvas.width !== pw || animCanvas.height !== ph) {
+          animCanvas.width = pw;
+          animCanvas.height = ph;
+        }
+      }
+
+      function clearAnimCanvas() {
+        if (!animCtx || animCanvas.width === 0) return;
+        animCtx.setTransform(1, 0, 0, 1, 0, 0);
+        animCtx.clearRect(0, 0, animCanvas.width, animCanvas.height);
+      }
+
+      // 高解析度 256×256 離屏精靈快取（Retina 3x 依然銳利）
+      const SPRITE_HALF = 52;
+      const SPRITE_PX = 256;
+      const pieceSpriteCache = new Map();
+
+      function getPieceSprite(player, pieceType, isCarry) {
+        const cacheKey = `${player}_${pieceType}_${isCarry ? 1 : 0}`;
+        let canvas = pieceSpriteCache.get(cacheKey);
+        if (canvas) return canvas;
+
+        canvas = document.createElement('canvas');
+        canvas.width = SPRITE_PX;
+        canvas.height = SPRITE_PX;
+        const c = canvas.getContext('2d');
+        const sc = SPRITE_PX / (SPRITE_HALF * 2);
+        c.setTransform(sc, 0, 0, sc, SPRITE_PX * 0.5, SPRITE_PX * 0.5);
+
+        const isW = player === 'W';
+        const fillHex = isW ? '#faf5e8' : '#1a2232';
+        const strokeHex = isCarry ? '#e879f9' : '#f5b942';
+
+        if (isCarry) {
+          traceHexPath(c, 0, 0, HEX_SIZE + 2);
+          c.fillStyle = 'rgba(168, 85, 247, 0.24)';
+          c.fill();
+          c.strokeStyle = '#e879f9';
+          c.lineWidth = 2.6;
+          c.stroke();
+        }
+
+        traceHexPath(c, 0, 0, HEX_SIZE - 2);
+        c.fillStyle = fillHex;
+        c.fill();
+        c.strokeStyle = strokeHex;
+        c.lineWidth = 3.2;
+        c.stroke();
+
+        c.save();
+        c.translate(0, -5);
+        c.scale(0.95, 0.95);
+        drawInsectOnCtx(c, pieceType, isW ? '#1e293b' : '#f5b942', isW ? '#e5dccb' : '#2d394d');
+        c.restore();
+
+        c.fillStyle = isW ? '#1e293b' : '#f1f5f9';
+        c.font = '800 11px -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'alphabetic';
+        c.fillText(PIECE_INFO[pieceType].name, 0, 24);
+
+        pieceSpriteCache.set(cacheKey, canvas);
+        return canvas;
+      }
+
+      function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+      function easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+      function revealAnimatingTile() {
+        const key = state.animatingKey;
+        if (!key) return;
+        state.animatingKey = null;
+        const st = state.board.get(key);
+        if (st && st.length > 1) {
+          renderBoard();
+          return;
+        }
+        const tile = document.querySelector(`#layer-pieces .hex-tile[data-key="${key}"]`);
+        if (tile) tile.style.opacity = '1';
+      }
+
+      function cancelActiveAnimation() {
+        if (activeAnimRaf) { cancelAnimationFrame(activeAnimRaf); activeAnimRaf = null; }
+        if (activeCamRaf) { cancelAnimationFrame(activeCamRaf); activeCamRaf = null; }
+        pendingAnimSpec = null;
+        clearAnimCanvas();
+        revealAnimatingTile();
+      }
+
+      function findAntAnimPath(board, fromKey, toKey) {
+        const st = board.get(fromKey);
+        if (!st || st.length === 0) return [fromKey, toKey];
+        const popped = st.pop();
+        const emptied = st.length === 0;
+        if (emptied) board.delete(fromKey);
+
+        let result = null;
+        try {
+          const parent = new Map([[fromKey, null]]);
+          const queue = [fromKey];
+          let head = 0;
+          while (head < queue.length && head < 450) {
+            const cur = queue[head++];
+            if (cur === toKey) {
+              const path = [];
+              let p = toKey;
+              while (p !== null) { path.push(p); p = parent.get(p); }
+              result = path.reverse();
+              break;
+            }
+            const [cq, cr] = parseKey(cur);
+            for (let d = 0; d < 6; d++) {
+              if (canGroundSlide(board, cq, cr, d)) {
+                const nk = keyOf(cq + DIRS[d][0], cr + DIRS[d][1]);
+                if (!parent.has(nk)) {
+                  parent.set(nk, cur);
+                  queue.push(nk);
+                }
+              }
+            }
+          }
+        } finally {
+          st.push(popped);
+          if (emptied) board.set(fromKey, st);
+        }
+        return result || [fromKey, toKey];
+      }
+
+      function findSpiderAnimPath(board, fromKey, toKey) {
+        const st = board.get(fromKey);
+        if (!st || st.length === 0) return [fromKey, toKey];
+        const popped = st.pop();
+        const emptied = st.length === 0;
+        if (emptied) board.delete(fromKey);
+
+        let found = null;
+        try {
+          const visited = new Set([fromKey]);
+          const path = [fromKey];
+          function dfs(ck, depth) {
+            if (found) return;
+            if (depth === 3) {
+              if (ck === toKey) found = path.slice();
+              return;
+            }
+            const [cq, cr] = parseKey(ck);
+            for (let d = 0; d < 6; d++) {
+              if (canGroundSlide(board, cq, cr, d)) {
+                const nk = keyOf(cq + DIRS[d][0], cr + DIRS[d][1]);
+                if (!visited.has(nk)) {
+                  visited.add(nk);
+                  path.push(nk);
+                  dfs(nk, depth + 1);
+                  path.pop();
+                  visited.delete(nk);
+                }
+              }
+            }
+          }
+          dfs(fromKey, 0);
+        } finally {
+          st.push(popped);
+          if (emptied) board.set(fromKey, st);
+        }
+        return found || [fromKey, toKey];
+      }
+
+      function findLadybugAnimPath(board, fromKey, toKey) {
+        const [fq, fr] = parseKey(fromKey);
+        const st = board.get(fromKey);
+        if (!st || st.length === 0) return [fromKey, toKey];
+        const popped = st.pop();
+        const emptied = st.length === 0;
+        if (emptied) board.delete(fromKey);
+
+        let foundPath = null;
+        try {
+          outer:
+          for (let d1 = 0; d1 < 6; d1++) {
+            const q1 = fq + DIRS[d1][0], r1 = fr + DIRS[d1][1];
+            const k1 = keyOf(q1, r1);
+            const h1 = stackHeight(board, k1);
+            if (h1 === 0 || !canElevatedStep(board, fq, fr, d1, 0, h1)) continue;
+
+            for (let d2 = 0; d2 < 6; d2++) {
+              const q2 = q1 + DIRS[d2][0], r2 = r1 + DIRS[d2][1];
+              const k2 = keyOf(q2, r2);
+              const h2 = stackHeight(board, k2);
+              if (h2 === 0 || !canElevatedStep(board, q1, r1, d2, h1, h2)) continue;
+
+              for (let d3 = 0; d3 < 6; d3++) {
+                const q3 = q2 + DIRS[d3][0], r3 = r2 + DIRS[d3][1];
+                const k3 = keyOf(q3, r3);
+                if (k3 === toKey && canElevatedStep(board, q2, r2, d3, h2, 0)) {
+                  foundPath = [fromKey, k1, k2, toKey];
+                  break outer;
+                }
+              }
+            }
+          }
+        } finally {
+          st.push(popped);
+          if (emptied) board.set(fromKey, st);
+        }
+        return foundPath || [fromKey, toKey];
+      }
+
+      function sampleCatmullRom(points, u) {
+        const n = points.length;
+        if (n <= 1) return points[0];
+        if (n === 2) {
+          return {
+            x: points[0].x + (points[1].x - points[0].x) * u,
+            y: points[0].y + (points[1].y - points[0].y) * u
+          };
+        }
+        const segCount = n - 1;
+        const scaled = Math.min(segCount - 0.0001, Math.max(0, u * segCount));
+        const i = Math.floor(scaled);
+        const t = scaled - i;
+        const p0 = points[Math.max(0, i - 1)];
+        const p1 = points[i];
+        const p2 = points[Math.min(n - 1, i + 1)];
+        const p3 = points[Math.min(n - 1, i + 2)];
+        const t2 = t * t;
+        const t3 = t2 * t;
+        return {
+          x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+          y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+        };
+      }
+
+      function buildAnimSpecBeforeMutate(action, actingPlayer) {
+        if (!config.animEnabled || !action || action.kind === 'pass') return null;
+
+        if (action.kind === 'place') {
+          return {
+            kind: 'place', player: actingPlayer, pieceType: action.pieceType,
+            fromKey: null, toKey: action.toKey, duration: 185
+          };
+        }
+        if (action.kind === 'carry') {
+          const carried = topPiece(state.board, action.fromKey);
+          if (!carried) return null;
+          return {
+            kind: 'carry', player: carried.player, pieceType: carried.type,
+            fromKey: action.fromKey, carrierKey: action.carrierKey, toKey: action.toKey, duration: 305
+          };
+        }
+        if (action.kind === 'move') {
+          const moved = topPiece(state.board, action.fromKey);
+          if (!moved) return null;
+          const fromH = stackHeight(state.board, action.fromKey);
+          const toH = stackHeight(state.board, action.toKey);
+          const isElevated = moved.type === 'B' || (moved.type === 'M' && (fromH >= 2 || toH >= 1));
+
+          if (moved.type === 'L') {
+            return {
+              kind: 'ladybug', player: moved.player, pieceType: moved.type,
+              fromKey: action.fromKey, toKey: action.toKey,
+              pathKeys: findLadybugAnimPath(state.board, action.fromKey, action.toKey), duration: 280
+            };
+          }
+          if (moved.type === 'G') {
+            const [fq, fr] = parseKey(action.fromKey);
+            const [tq, tr] = parseKey(action.toKey);
+            const hexDist = Math.max(Math.abs(tq - fq), Math.abs(tr - fr), Math.abs((tq - fq) + (tr - fr)));
+            return {
+              kind: 'jump', player: moved.player, pieceType: moved.type,
+              fromKey: action.fromKey, toKey: action.toKey,
+              duration: Math.min(280, 210 + hexDist * 15)
+            };
+          }
+          if (isElevated) {
+            return {
+              kind: 'elevated', player: moved.player, pieceType: moved.type,
+              fromKey: action.fromKey, toKey: action.toKey, duration: 225
+            };
+          }
+          if (moved.type === 'A') {
+            const pathKeys = findAntAnimPath(state.board, action.fromKey, action.toKey);
+            return {
+              kind: 'perimeter', player: moved.player, pieceType: moved.type,
+              fromKey: action.fromKey, toKey: action.toKey, pathKeys,
+              duration: Math.min(305, Math.max(210, 175 + (pathKeys.length - 1) * 25))
+            };
+          }
+          if (moved.type === 'S') {
+            const pathKeys = findSpiderAnimPath(state.board, action.fromKey, action.toKey);
+            return {
+              kind: 'perimeter', player: moved.player, pieceType: moved.type,
+              fromKey: action.fromKey, toKey: action.toKey, pathKeys, duration: 250
+            };
+          }
+          return {
+            kind: 'slide', player: moved.player, pieceType: moved.type,
+            fromKey: action.fromKey, toKey: action.toKey, duration: 185
+          };
+        }
+        return null;
+      }
+
+      function triggerSmoothPanIfOutOfView(spec) {
+        const rect = stageEl.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const checkKeys = spec.fromKey ? [spec.toKey, spec.fromKey] : [spec.toKey];
+        const pad = 64;
+        let outOfView = false;
+        let sumX = 0, sumY = 0;
+
+        for (const k of checkKeys) {
+          const [q, r] = parseKey(k);
+          const pt = axialToPixel(q, r);
+          sumX += pt.x;
+          sumY += pt.y;
+          const sx = pt.x * cam.scale + cam.x;
+          const sy = pt.y * cam.scale + cam.y;
+          if (sx < pad || sx > rect.width - pad || sy < pad || sy > rect.height - pad) outOfView = true;
+        }
+        if (!outOfView) return;
+
+        const cx = sumX / checkKeys.length;
+        const cy = sumY / checkKeys.length;
+        const startX = cam.x, startY = cam.y;
+        const targetX = rect.width * 0.5 - cx * cam.scale;
+        const targetY = rect.height * 0.5 - cy * cam.scale;
+        const startTs = performance.now();
+        const dur = 150;
+
+        if (activeCamRaf) cancelAnimationFrame(activeCamRaf);
+        function panStep(now) {
+          const t = Math.min(1, (now - startTs) / dur);
+          const e = easeOutCubic(t);
+          cam.x = startX + (targetX - startX) * e;
+          cam.y = startY + (targetY - startY) * e;
+          applyCameraImmediate();
+          if (t < 1) activeCamRaf = requestAnimationFrame(panStep);
+          else activeCamRaf = null;
+        }
+        activeCamRaf = requestAnimationFrame(panStep);
+      }
+
+      function ensureKeysInViewAndAnimate(spec, autoPan) {
+        if (!spec || !animCtx) return;
+        cancelActiveAnimation();
+        if (animCanvasW === 0 || animCanvasH === 0) resizeAnimCanvas();
+
+        const [tq, tr] = parseKey(spec.toKey);
+        const toPt = axialToPixel(tq, tr);
+        const fromPt = spec.fromKey ? axialToPixel(...parseKey(spec.fromKey)) : toPt;
+        let pathPts = [fromPt, toPt];
+        if ((spec.kind === 'ladybug' || spec.kind === 'perimeter') && spec.pathKeys && spec.pathKeys.length >= 2) {
+          pathPts = spec.pathKeys.map(k => axialToPixel(...parseKey(k)));
+        } else if (spec.kind === 'carry' && spec.carrierKey) {
+          pathPts = [fromPt, axialToPixel(...parseKey(spec.carrierKey)), toPt];
+        }
+
+        const isCarry = spec.kind === 'carry';
+        const placeDirY = (spec.player === getBottomSide()) ? 34 : -34;
+        const sprite = getPieceSprite(spec.player, spec.pieceType, isCarry);
+
+        // 隱藏目標格頂層棋子
+        state.animatingKey = spec.toKey;
+        const st = state.board.get(spec.toKey);
+        if (st && st.length > 1) {
+          renderBoard();
+        } else {
+          const tile = document.querySelector(`#layer-pieces .hex-tile[data-key="${spec.toKey}"]`);
+          if (tile) tile.style.opacity = '0';
+        }
+
+        if (autoPan) triggerSmoothPanIfOutOfView(spec);
+
+        function drawFrame(raw) {
+          const u = (spec.kind === 'elevated' || spec.kind === 'ladybug' || isCarry)
+            ? easeInOutCubic(raw)
+            : easeOutCubic(raw);
+
+          let wx = toPt.x, wy = toPt.y;
+          let scaleMul = 1, liftPx = 0, pieceAlpha = 1;
+          let shadowAlpha = 0.36, shadowScaleMul = 0.98;
+
+          if (spec.kind === 'place') {
+            wx = toPt.x;
+            wy = toPt.y + placeDirY * (1 - u);
+            scaleMul = 1.18 - 0.18 * u;
+            liftPx = (1 - u) * 18;
+            pieceAlpha = Math.min(1, 0.25 + raw * 2.8);
+            shadowAlpha = 0.36 * u;
+            shadowScaleMul = 0.9 + 0.08 * u;
+          } else {
+            if (pathPts.length > 2) {
+              const p = sampleCatmullRom(pathPts, u);
+              wx = p.x; wy = p.y;
+            } else {
+              wx = fromPt.x + (toPt.x - fromPt.x) * u;
+              wy = fromPt.y + (toPt.y - fromPt.y) * u;
+            }
+            const arc = Math.sin(Math.PI * raw);
+            if (spec.kind === 'slide' || spec.kind === 'perimeter') {
+              scaleMul = 1 + 0.03 * arc;
+              liftPx = 2.5 * arc;
+              shadowAlpha = 0.30;
+            } else if (spec.kind === 'elevated') {
+              scaleMul = 1 + 0.16 * arc;
+              liftPx = 22 * arc;
+              shadowAlpha = 0.34 - 0.13 * arc;
+              shadowScaleMul = 0.98 - 0.06 * arc;
+            } else if (spec.kind === 'jump') {
+              scaleMul = 1 + 0.15 * arc;
+              liftPx = 44 * arc;
+              shadowAlpha = 0.34 - 0.17 * arc;
+              shadowScaleMul = 0.96 - 0.12 * arc;
+            } else if (spec.kind === 'ladybug') {
+              const flyArc = raw < 0.72 ? Math.sin(Math.PI * (raw / 0.72) * 0.5 + 0.25 * Math.PI) : (1 - (raw - 0.72) / 0.28);
+              const hFactor = Math.max(arc, flyArc * 0.85 * arc);
+              scaleMul = 1 + 0.17 * hFactor;
+              liftPx = 26 * hFactor;
+              shadowAlpha = 0.34 - 0.14 * hFactor;
+              shadowScaleMul = 0.98 - 0.08 * hFactor;
+            } else if (isCarry) {
+              scaleMul = 1 + 0.18 * arc;
+              liftPx = 30 * arc;
+              shadowAlpha = 0.36 - 0.16 * arc;
+              shadowScaleMul = 0.98 - 0.10 * arc;
+            }
+          }
+
+          clearAnimCanvas();
+          animCtx.setTransform(animCanvasDpr, 0, 0, animCanvasDpr, 0, 0);
+          animCtx.save();
+          animCtx.translate(cam.x, cam.y);
+          animCtx.scale(cam.scale, cam.scale);
+
+          // 浮起陰影
+          animCtx.save();
+          animCtx.globalAlpha = shadowAlpha;
+          animCtx.translate(wx + liftPx * 0.22, wy + 4 + liftPx * 0.55);
+          animCtx.scale(shadowScaleMul, shadowScaleMul);
+          traceHexPath(animCtx, 0, 0, HEX_SIZE - 2);
+          animCtx.fillStyle = '#000000';
+          animCtx.fill();
+          animCtx.restore();
+
+          // 飛行棋子
+          animCtx.save();
+          animCtx.globalAlpha = pieceAlpha;
+          animCtx.translate(wx, wy - liftPx);
+          animCtx.scale(scaleMul, scaleMul);
+          animCtx.drawImage(sprite, -SPRITE_HALF, -SPRITE_HALF, SPRITE_HALF * 2, SPRITE_HALF * 2);
+          animCtx.restore();
+
+          animCtx.restore();
+        }
+
+        function drawRipple(rt) {
+          const e = easeOutCubic(rt);
+          clearAnimCanvas();
+          animCtx.setTransform(animCanvasDpr, 0, 0, animCanvasDpr, 0, 0);
+          animCtx.save();
+          animCtx.translate(cam.x, cam.y);
+          animCtx.scale(cam.scale, cam.scale);
+          animCtx.globalAlpha = (1 - e) * 0.9;
+          animCtx.translate(toPt.x, toPt.y);
+          const rScale = 0.98 + (isCarry ? 0.34 : 0.24) * e;
+          animCtx.scale(rScale, rScale);
+          traceHexPath(animCtx, 0, 0, HEX_SIZE);
+          animCtx.strokeStyle = isCarry ? '#c084fc' : '#f5b942';
+          animCtx.lineWidth = isCarry ? 3.8 : 2.8;
+          animCtx.stroke();
+          animCtx.restore();
+        }
+
+        // 同步畫出起點第 0 幀避免閃爍，並於首次 VSync 起算時間確保零吃幀
+        drawFrame(0);
+        let moveStart = null;
+        let rippleStart = null;
+        const moveDur = spec.duration;
+        const rippleDur = 165;
+
+        function tick(now) {
+          if (moveStart === null) moveStart = now;
+          const raw = Math.min(1, Math.max(0, (now - moveStart) / moveDur));
+          if (raw < 1) {
+            drawFrame(raw);
+            activeAnimRaf = requestAnimationFrame(tick);
+            return;
+          }
+          if (rippleStart === null) {
+            revealAnimatingTile();
+            rippleStart = now;
+          }
+          const rt = Math.min(1, Math.max(0, (now - rippleStart) / rippleDur));
+          if (rt < 1) {
+            drawRipple(rt);
+            activeAnimRaf = requestAnimationFrame(tick);
+          } else {
+            clearAnimCanvas();
+            activeAnimRaf = null;
+          }
+        }
+        activeAnimRaf = requestAnimationFrame(tick);
+      }
+
+      /* =========================================================
          6. 統一落子核心（支援本地執行與線上重播還原）
          ========================================================= */
       function applyActionCore(action, silent) {
         if (config.mode === 'offline') saveSnapshot();
         const actingPlayer = state.turn;
+        pendingAnimSpec = !silent ? buildAnimSpecBeforeMutate(action, actingPlayer) : null;
 
         if (action.kind === 'place') {
           state.hands[actingPlayer][action.pieceType]--;
@@ -2350,9 +3242,8 @@
           const fromSt = state.board.get(action.fromKey);
           const moved = fromSt.pop();
           if (fromSt.length === 0) state.board.delete(action.fromKey);
-          let toSt = state.board.get(action.toKey);
-          if (!toSt) { toSt = []; state.board.set(action.toKey, toSt); }
-          toSt.push(moved);
+          if (!state.board.has(action.toKey)) state.board.set(action.toKey, []);
+          state.board.get(action.toKey).push(moved);
           state.stunnedPieceId = moved.id;
           state.consecutivePasses = 0;
           if (!silent) playSound('move');
@@ -2406,17 +3297,19 @@
 
       function commitPlayerAction(action) {
         if (state.gameOver) return;
-        document.getElementById('stack-card').classList.remove('show');
+        hidePieceInfoCard();
 
         if (config.mode === 'offline') {
           const result = applyActionCore(action, false);
           if (result) endGame(result.winner, result.reason);
+          const animSpec = pendingAnimSpec;
+          pendingAnimSpec = null;
           updateAllUI();
+          if (animSpec) ensureKeysInViewAndAnimate(animSpec, false);
           if (!state.gameOver) checkTurnLegalActions();
           return;
         }
 
-        // 線上模式：先本地套用計算結果與更新後棋鐘，再原子化寫入 Firebase
         if (!online.roomRef || online.role !== state.turn) return;
         const actingPlayer = state.turn;
         const nowTs = Date.now();
@@ -2426,6 +3319,8 @@
         }
 
         const result = applyActionCore(action, false);
+        const animSpec = pendingAnimSpec;
+        pendingAnimSpec = null;
         state.clocks = nextClocks;
         online.appliedMoveCount++;
         online.lastSyncTurnStartTs = nowTs;
@@ -2447,6 +3342,7 @@
           showToast('同步動作失敗，請檢查網路連線');
         });
         updateAllUI();
+        if (animSpec) ensureKeysInViewAndAnimate(animSpec, false);
         if (!state.gameOver) checkTurnLegalActions();
       }
 
@@ -2472,14 +3368,20 @@
         if (online.roomRef) {
           online.roomRef.off();
           if (online.role === 'W' || online.role === 'B') {
-            try { online.roomRef.child(`presence/${online.role}`).set(false); } catch (e) {}
+            try {
+              const pRef = online.roomRef.child(`presence/${online.role}`);
+              pRef.onDisconnect().cancel();
+              pRef.set(false);
+            } catch (e) {}
           }
         }
         online.roomId = null;
         online.roomRef = null;
         online.role = null;
         online.status = 'idle';
+        online.players = { W: null, B: null };
         online.presence = { W: false, B: false };
+        online.prevOpponentOnline = null;
         online.appliedMoveCount = 0;
         online.roomData = null;
         online.undoModalShownId = null;
@@ -2487,12 +3389,39 @@
         document.getElementById('wait-turn-pill').classList.remove('show');
       }
 
-      function registerOnlinePresence() {
+      function registerOnlinePresence(prevRoleToClear) {
         if (!online.roomRef || (online.role !== 'W' && online.role !== 'B')) return;
+        if (prevRoleToClear && prevRoleToClear !== online.role) {
+          try {
+            online.roomRef.child(`presence/${prevRoleToClear}`).onDisconnect().cancel();
+          } catch (e) {}
+        }
         const pRef = online.roomRef.child(`presence/${online.role}`);
         pRef.onDisconnect().set(false);
         pRef.set(true);
+        online.presence[online.role] = true;
       }
+
+      // 僅在實際關閉網頁／分頁時主動寫入離線；不因短暫切換 App 而誤判紅燈
+      function markSelfOfflineOnClose(e) {
+        if (e && e.type === 'pagehide' && e.persisted) return;
+        if (config.mode !== 'online' || !online.roomRef) return;
+        if (online.role !== 'W' && online.role !== 'B') return;
+        try {
+          online.roomRef.child(`presence/${online.role}`).set(false);
+        } catch (err) {}
+      }
+
+      window.addEventListener('pagehide', markSelfOfflineOnClose);
+      window.addEventListener('beforeunload', markSelfOfflineOnClose);
+      window.addEventListener('pageshow', () => {
+        if (config.mode === 'online' && fbConnected) registerOnlinePresence();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && config.mode === 'online' && fbConnected) {
+          registerOnlinePresence();
+        }
+      });
 
       function generateRoomCode() {
         return String(Math.floor(100000 + Math.random() * 900000));
@@ -2513,7 +3442,7 @@
           createdAt: nowTs,
           status: 'waiting',
           config: {
-            expansions: { ...draft.expansions },
+            expansions: Object.assign({}, draft.expansions),
             tournamentRule: draft.tournamentRule,
             timeLimitSec: draft.timeLimitSec,
             incrementSec: draft.incrementSec
@@ -2577,6 +3506,7 @@
           const updates = {};
           if (role === 'W' && players.W !== CLIENT_ID) updates['players/W'] = CLIENT_ID;
           if (role === 'B' && players.B !== CLIENT_ID) updates['players/B'] = CLIENT_ID;
+          if (role === 'W' || role === 'B') updates[`presence/${role}`] = true;
 
           const bothPresent = (role === 'W' || Boolean(players.W)) && (role === 'B' || Boolean(players.B));
           if (bothPresent && data.status === 'waiting') {
@@ -2604,10 +3534,10 @@
 
       function enterOnlineRoom(roomId, role, initialData) {
         config.mode = 'online';
-        config.tabletopFlip = false; // 線上模式固定不倒置
+        config.tabletopFlip = false;
 
         const rc = (initialData && initialData.config) || {};
-        config.expansions = rc.expansions ? { ...rc.expansions } : { M: true, L: true, P: true };
+        config.expansions = rc.expansions ? Object.assign({}, rc.expansions) : { M: true, L: true, P: true };
         config.tournamentRule = rc.tournamentRule !== undefined ? rc.tournamentRule : true;
         config.timeLimitSec = rc.timeLimitSec || 0;
         config.incrementSec = rc.incrementSec || 0;
@@ -2615,6 +3545,17 @@
         online.roomId = roomId;
         online.roomRef = fbDb.ref('rooms/' + roomId);
         online.role = role;
+        const initPlayers = (initialData && initialData.players) || {};
+        online.players = {
+          W: initPlayers.W || (role === 'W' ? CLIENT_ID : null),
+          B: initPlayers.B || (role === 'B' ? CLIENT_ID : null)
+        };
+        const initPres = (initialData && initialData.presence) || {};
+        online.presence = {
+          W: role === 'W' ? fbConnected : Boolean(initPres.W),
+          B: role === 'B' ? fbConnected : Boolean(initPres.B)
+        };
+        online.prevOpponentOnline = null;
         online.appliedMoveCount = 0;
         online.undoModalShownId = null;
 
@@ -2645,16 +3586,43 @@
         online.roomData = data;
         const prevStatus = online.status;
         online.status = data.status || 'waiting';
+        online.players = {
+          W: (data.players && data.players.W) || null,
+          B: (data.players && data.players.B) || null
+        };
         online.presence = {
           W: Boolean(data.presence && data.presence.W),
           B: Boolean(data.presence && data.presence.B)
         };
 
-        // 同步角色（例如再來一局互換先後手後）
+        // 同步角色（例如再來一局互換先後手後，重新掛載新角色的離線偵測）
+        const prevRole = online.role;
         if (data.players) {
           if (data.players.W === CLIENT_ID) online.role = 'W';
           else if (data.players.B === CLIENT_ID) online.role = 'B';
           else online.role = 'spectator';
+        }
+        const roleSwapped = Boolean(prevRole && prevRole !== online.role);
+        if (roleSwapped && (online.role === 'W' || online.role === 'B')) {
+          registerOnlinePresence(prevRole);
+        }
+
+        // 偵測對方在線／離線狀態變動並發出輕量通知
+        if (online.role === 'W' || online.role === 'B') {
+          const oppSide = online.role === 'W' ? 'B' : 'W';
+          if (!online.players[oppSide]) {
+            online.prevOpponentOnline = null;
+          } else {
+            const oppOnlineNow = online.presence[oppSide];
+            if (!roleSwapped && online.prevOpponentOnline === true && !oppOnlineNow) {
+              showToast('對方已離開房間或離線');
+              playSound('notify');
+            } else if (!roleSwapped && online.prevOpponentOnline === false && oppOnlineNow) {
+              showToast('對方已重新連線');
+              playSound('notify');
+            }
+            online.prevOpponentOnline = oppOnlineNow;
+          }
         }
 
         // 對手加入 -> 自動關閉等待彈窗並開局
@@ -2665,26 +3633,29 @@
           resetCamera();
         }
 
-        // 讀取 moves 陣列
-        const movesArr = Array.isArray(data.moves) ? data.moves : (data.moves ? Object.values(data.moves) : []);
+        // 讀取 moves 陣列並同步重播
+        const rawMoves = Array.isArray(data.moves) ? data.moves : (data.moves ? Object.values(data.moves) : []);
+        let remoteAnimSpec = null;
 
-        // 若遠端步數少於本地（悔棋或重開）-> 完整重播還原
-        if (movesArr.length < online.appliedMoveCount) {
+        if (rawMoves.length < online.appliedMoveCount) {
           resetBoardStateOnly();
           online.appliedMoveCount = 0;
           closeModal('gameover-modal');
-          for (let i = 0; i < movesArr.length; i++) {
-            applyActionCore(movesArr[i], true);
+          for (let i = 0; i < rawMoves.length; i++) {
+            applyActionCore(rawMoves[i], true);
           }
-          online.appliedMoveCount = movesArr.length;
-          if (movesArr.length === 0) resetCamera();
-        } else if (movesArr.length > online.appliedMoveCount) {
-          // 補齊尚未套用的新步數（斷線重連時一次補齊，平時一次 1 步）
-          const isCatchUp = (movesArr.length - online.appliedMoveCount) > 1;
-          for (let i = online.appliedMoveCount; i < movesArr.length; i++) {
-            applyActionCore(movesArr[i], isCatchUp);
+          online.appliedMoveCount = rawMoves.length;
+          if (rawMoves.length === 0) resetCamera();
+        } else if (rawMoves.length > online.appliedMoveCount) {
+          const isCatchUp = (rawMoves.length - online.appliedMoveCount) > 1;
+          for (let i = online.appliedMoveCount; i < rawMoves.length; i++) {
+            applyActionCore(rawMoves[i], isCatchUp);
+            if (!isCatchUp && pendingAnimSpec) {
+              remoteAnimSpec = pendingAnimSpec;
+              pendingAnimSpec = null;
+            }
           }
-          online.appliedMoveCount = movesArr.length;
+          online.appliedMoveCount = rawMoves.length;
           if (isCatchUp) resetCamera();
         }
 
@@ -2719,7 +3690,7 @@
               '拒絕',
               () => {
                 // 同意：從遠端 moves 移除最後一步並恢復時間
-                const trimmed = movesArr.slice(0, Math.max(0, movesArr.length - 1));
+                const trimmed = rawMoves.slice(0, Math.max(0, rawMoves.length - 1));
                 online.roomRef.update({
                   moves: trimmed.length > 0 ? trimmed : null,
                   undoRequest: null,
@@ -2765,6 +3736,9 @@
         }
 
         updateAllUI();
+        if (remoteAnimSpec) {
+          ensureKeysInViewAndAnimate(remoteAnimSpec, true);
+        }
         if (!state.gameOver && online.status === 'playing') {
           checkTurnLegalActions();
         }
@@ -2841,15 +3815,26 @@
           { el: document.getElementById('bottom-clock'), side: getBottomSide() }
         ];
         for (const s of slots) {
-          if (!timed) { s.el.classList.add('hidden'); continue; }
-          s.el.classList.remove('hidden');
+          if (!timed) {
+            if (s.el._lastState !== 'hidden') {
+              s.el.classList.add('hidden');
+              s.el._lastState = 'hidden';
+            }
+            continue;
+          }
           const sec = state.clocks[s.side];
           const paused = config.mode === 'offline' && state.clockPaused;
-          s.el.textContent = (paused ? '⏸ ' : '') + formatClock(sec);
+          const text = (paused ? '⏸ ' : '') + formatClock(sec);
           const isRunning = !state.gameOver && !paused && state.turn === s.side &&
             (config.mode === 'offline' || online.status === 'playing');
-          s.el.classList.toggle('running', isRunning && sec >= 30);
-          s.el.classList.toggle('low-time', isRunning && sec < 30);
+          const modeCls = isRunning ? (sec < 30 ? 'low' : 'run') : 'idle';
+          const stateKey = text + '|' + modeCls;
+          if (s.el._lastState === stateKey) continue;
+          s.el._lastState = stateKey;
+          s.el.classList.remove('hidden');
+          s.el.textContent = text;
+          s.el.classList.toggle('running', modeCls === 'run');
+          s.el.classList.toggle('low-time', modeCls === 'low');
         }
       }
 
@@ -2859,7 +3844,7 @@
       function startOfflineMatch() {
         detachOnlineRoom();
         config.mode = 'offline';
-        config.expansions = { ...draft.expansions };
+        config.expansions = Object.assign({}, draft.expansions);
         config.tournamentRule = draft.tournamentRule;
         config.tabletopFlip = draft.tabletopFlip;
         config.timeLimitSec = draft.timeLimitSec;
@@ -2869,7 +3854,7 @@
         resetBoardStateOnly();
         document.getElementById('gameover-modal').classList.remove('open');
         document.getElementById('pause-overlay').classList.remove('show');
-        document.getElementById('stack-card').classList.remove('show');
+        hidePieceInfoCard();
         document.getElementById('btn-close-menu').style.display = 'inline-flex';
         applyFlipClass();
 
@@ -2915,9 +3900,12 @@
       }
 
       /* =========================================================
-         10. 使用者觸控互動（手牌 / 棋盤 / 鼠婦搬運 / 疊壓檢視）
+         10. 使用者觸控互動（手牌 / 棋盤 / 鼠婦搬運 / 狀態與疊壓微提示）
          ========================================================= */
       let toastTimer = null;
+      let infoCardTimer = null;
+      const INFO_CARD_DURATION = 4800;
+
       function showToast(msg) {
         const el = document.getElementById('toast');
         el.textContent = msg;
@@ -2926,18 +3914,34 @@
         toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
       }
 
+      function syncInfoCardPosition() {
+        const card = document.getElementById('stack-card');
+        const banner = document.getElementById('action-banner');
+        if (!card || !banner) return;
+        const bannerAtBottom = banner.classList.contains('show') && !banner.classList.contains('top-facing');
+        card.classList.toggle('lifted', bannerAtBottom);
+      }
+
+      function hidePieceInfoCard() {
+        clearTimeout(infoCardTimer);
+        infoCardTimer = null;
+        const card = document.getElementById('stack-card');
+        if (card) card.classList.remove('show');
+      }
+
       function updateActionBanner() {
         const banner = document.getElementById('action-banner');
         const textEl = document.getElementById('action-banner-text');
         const backBtn = document.getElementById('btn-banner-back');
 
-        if (!state.selectedBoardKey || state.carryMap.size === 0) {
+        if (state.selectedBoardKey === null || state.carryMap.size === 0) {
           banner.classList.remove('show');
+          syncInfoCardPosition();
           return;
         }
         banner.classList.toggle('top-facing', config.mode === 'offline' && state.turn === 'B' && config.tabletopFlip);
 
-        if (state.selectedCarryTargetKey) {
+        if (state.selectedCarryTargetKey !== null) {
           const tp = topPiece(state.board, state.selectedCarryTargetKey);
           textEl.textContent = `點紫色空格放下【${tp.player === 'W' ? '白' : '黑'}${PIECE_INFO[tp.type].name}】`;
           backBtn.style.display = 'inline-block';
@@ -2950,27 +3954,219 @@
           backBtn.style.display = 'none';
         }
         banner.classList.add('show');
+        syncInfoCardPosition();
       }
 
-      function showStackInspector(key) {
+      function inspectHexStatus(key, artPoints) {
         const st = state.board.get(key);
-        const card = document.getElementById('stack-card');
-        if (!st || st.length <= 1) { card.classList.remove('show'); return; }
-        const list = document.getElementById('stack-list');
-        list.innerHTML = '';
-        for (let i = st.length - 1; i >= 0; i--) {
-          const p = st[i];
-          const isTop = i === st.length - 1;
-          const row = document.createElement('div');
-          row.className = 'stack-row' + (isTop ? ' top-layer' : '');
-          const stunTxt = (config.expansions.P && p.id === state.stunnedPieceId) ? ' ⚡' : '';
-          row.innerHTML = `
-            <span>${st.length - i}. ${p.player === 'W' ? '白' : '黑'}${PIECE_INFO[p.type].name}${stunTxt}</span>
-            <span class="layer-tag">${isTop ? '頂層' : `第 ${st.length - i} 層`}</span>
-          `;
-          list.appendChild(row);
+        if (!st || st.length === 0) return null;
+
+        const tp = st[st.length - 1];
+        const owner = tp.player;
+        const ownerName = owner === 'W' ? '白方' : '黑方';
+        const pieceName = PIECE_INFO[tp.type].name;
+        const isCurrentSide = owner === state.turn;
+        const isMySide = isCurrentSide || (config.mode === 'online' && owner === online.role);
+        const ap = artPoints || findArticulationPoints(state.board);
+
+        const statuses = [];
+        const isStunned = config.expansions.P && tp.id === state.stunnedPieceId;
+        const queenNotPlaced = state.hands[owner].Q > 0;
+        const lockedByOneHive = st.length === 1 && !canLeaveByOneHive(state.board, key, ap);
+
+        // 先計算該棋子目前合法移動與搬運（供後續判斷窄門或鎖死可搬運）
+        const effectiveStunId = isStunned ? state.stunnedPieceId : null;
+        const normalMoves = queenNotPlaced ? [] : getPieceNormalMoves(state.board, key, effectiveStunId, ap);
+        const carryMap = queenNotPlaced ? new Map() : getPillbugCarryMap(state.board, key, effectiveStunId, ap);
+
+        // 1. 鼠婦暈眩（⚡）
+        if (isStunned) {
+          statuses.push({
+            badge: isCurrentSide ? '⚡ 暈眩冷卻' : '⚡ 暈眩保護',
+            tone: 'purple',
+            limit: isCurrentSide
+              ? '限制：本回合不可移動、不可發動搬運，亦不可被搬運。'
+              : '限制：本回合不可被我方鼠婦或蚊子搬運。',
+            reason: isCurrentSide
+              ? '原因：上一回合剛被搬運，依鼠婦規則本回合凍結冷卻，下一手自動解除。'
+              : '原因：此棋子上一回合剛移動或被搬運，依鼠婦規則本回合處於冷卻保護狀態。'
+          });
         }
+
+        // 2. 尚未放下蜂后（僅對己方／當前回合方提示，避免干擾點擊對手正常棋子）
+        if (queenNotPlaced && isMySide) {
+          statuses.push({
+            badge: '👑 待下蜂后',
+            tone: 'gold',
+            limit: '限制：場上所有己方棋子暫時無法移動或發動搬運。',
+            reason: '原因：依規則須先放下己方蜂后（最遲第 4 手），才解鎖場上棋子的行動權。'
+          });
+        }
+
+        // 3. 疊壓壓制（甲蟲／蚊子覆蓋）
+        if (st.length > 1) {
+          const underPieces = st.slice(0, -1);
+          const underHasP = underPieces.some(p => p.type === 'P');
+          const underHasQ = underPieces.some(p => p.type === 'Q');
+          let extra = '';
+          if (underHasP) extra = '底層鼠婦的搬運能力已被壓制失效。';
+          else if (underHasQ) extra = '底層蜂后已被壓制，無法移動脫逃。';
+
+          statuses.push({
+            badge: `🧱 疊壓壓制 ×${st.length}`,
+            tone: 'gold',
+            limit: `限制：下方被壓棋子不可移動與被搬運，此格生棋顏色以頂層【${ownerName}】為準。${extra}`,
+            reason: `原因：高空棋子（${ownerName}${pieceName}）正覆蓋於此格最頂層。`
+          });
+        }
+
+        // 4. 一巢規則鎖死
+        if (lockedByOneHive) {
+          const canStillCarry = !isStunned && !queenNotPlaced && carryMap.size > 0;
+          statuses.push({
+            badge: canStillCarry ? '🔒 一巢鎖死（可搬運）' : '🔒 一巢鎖死',
+            tone: 'rose',
+            limit: canStillCarry
+              ? (isCurrentSide ? '限制：無法離開原格，但仍可原地點擊紫框棋子發動搬運。' : '限制：無法離開原格，但輪到對手時仍可原地發動搬運。')
+              : '限制：無法離開原格。',
+            reason: '原因：此棋子是維持蟲群連通的唯一橋樑，移開會導致蟲群斷裂成兩塊。'
+          });
+        }
+
+        // 5. 蚊子特殊狀態（升空鎖定 / 孤立無效 / 地面複製清單）
+        let isolatedMosquito = false;
+        if (tp.type === 'M') {
+          if (st.length >= 2) {
+            statuses.push({
+              badge: '🦟 升空鎖定',
+              tone: 'sky',
+              limit: '限制：僅能走甲蟲走法（每次 1 格），無法發動鼠婦搬運。',
+              reason: '原因：蚊子爬上蟲群頂部後會永久鎖定為甲蟲能力，直到降落回地面。'
+            });
+          } else {
+            const [mq, mr] = parseKey(key);
+            const adjNames = [];
+            const seenTypes = new Set();
+            for (const [nq, nr] of neighborsOf(mq, mr)) {
+              const adj = topPiece(state.board, keyOf(nq, nr));
+              if (adj && adj.type !== 'M' && !seenTypes.has(adj.type)) {
+                seenTypes.add(adj.type);
+                adjNames.push(PIECE_INFO[adj.type].name);
+              }
+            }
+            if (adjNames.length === 0) {
+              isolatedMosquito = true;
+              statuses.push({
+                badge: '🦟 無可複製對象',
+                tone: 'rose',
+                limit: '限制：目前無法移動或發動任何特殊能力。',
+                reason: '原因：蚊子在地面僅與另一隻蚊子相鄰時不具行動力，須貼近其他棋種才能複製走法。'
+              });
+            } else if (isCurrentSide && !queenNotPlaced && !isStunned) {
+              statuses.push({
+                badge: `🦟 複製：${adjNames.join('、')}`,
+                tone: 'sky',
+                limit: `狀態：本回合可任選上述相鄰棋種的走法${seenTypes.has('P') ? '（含原地鼠婦搬運）' : ''}。`,
+                reason: '原因：蚊子於地面會自動複製所有相鄰頂層棋子的能力。'
+              });
+            }
+          }
+        }
+
+        // 6. 窄門／地形卡死（未暈眩、未鎖巢、已下蜂后、非孤立蚊子，但無任何合法行動）
+        if (!isStunned && !queenNotPlaced && !lockedByOneHive && !isolatedMosquito &&
+            normalMoves.length === 0 && carryMap.size === 0) {
+          const isElevatedMover = tp.type === 'B' || tp.type === 'L' || (tp.type === 'M' && st.length >= 2);
+          statuses.push({
+            badge: '🚧 窄門／地形阻擋',
+            tone: 'rose',
+            limit: '限制：目前沒有任何合法落點可以移動。',
+            reason: isElevatedMover
+              ? '原因：周圍兩側疊棋高度過高形成高牆窄門，或無合法降落空格。'
+              : '原因：受到「自由滑動規則」限制，相鄰兩側棋子夾口過窄，無法硬擠滑出。'
+          });
+        }
+
+        return {
+          key,
+          top: tp,
+          owner,
+          ownerName,
+          pieceName,
+          stack: st,
+          statuses,
+          normalMoves,
+          carryMap
+        };
+      }
+
+      function showPieceInfoCard(info) {
+        if (!info || (info.statuses.length === 0 && info.stack.length <= 1)) {
+          hidePieceInfoCard();
+          return;
+        }
+        const card = document.getElementById('stack-card');
+        document.getElementById('info-side-dot').className = 'side-dot ' + (info.owner === 'W' ? 'white' : 'black');
+        document.getElementById('info-piece-name').textContent = `${info.ownerName}${info.pieceName}`;
+
+        const statusList = document.getElementById('info-status-list');
+        statusList.innerHTML = '';
+        for (const item of info.statuses) {
+          const box = document.createElement('div');
+          box.className = `info-status-item tone-${item.tone}`;
+
+          const badgeEl = document.createElement('span');
+          badgeEl.className = 'info-badge';
+          badgeEl.textContent = item.badge;
+
+          const limitEl = document.createElement('div');
+          limitEl.className = 'info-limit';
+          limitEl.textContent = item.limit;
+
+          const reasonEl = document.createElement('div');
+          reasonEl.className = 'info-reason';
+          reasonEl.textContent = item.reason;
+
+          box.appendChild(badgeEl);
+          box.appendChild(limitEl);
+          box.appendChild(reasonEl);
+          statusList.appendChild(box);
+        }
+
+        const stackSection = document.getElementById('stack-section');
+        const list = document.getElementById('stack-list');
+        if (info.stack.length > 1) {
+          stackSection.style.display = 'block';
+          list.innerHTML = '';
+          for (let i = info.stack.length - 1; i >= 0; i--) {
+            const p = info.stack[i];
+            const isTop = i === info.stack.length - 1;
+            const row = document.createElement('div');
+            row.className = 'stack-row' + (isTop ? ' top-layer' : '');
+            const stunTxt = (config.expansions.P && p.id === state.stunnedPieceId) ? ' ⚡' : '';
+            row.innerHTML = `
+              <span>${info.stack.length - i}. ${p.player === 'W' ? '白' : '黑'}${PIECE_INFO[p.type].name}${stunTxt}</span>
+              <span class="layer-tag">${isTop ? '頂層' : `第 ${info.stack.length - i} 層`}</span>
+            `;
+            list.appendChild(row);
+          }
+        } else {
+          stackSection.style.display = 'none';
+          list.innerHTML = '';
+        }
+
+        // 重置 4.8 秒自動淡出進度條與計時器
+        const bar = document.getElementById('info-timer-bar');
+        if (bar) {
+          bar.style.animation = 'none';
+          void bar.offsetWidth;
+          bar.style.animation = `infoTimerShrink ${INFO_CARD_DURATION}ms linear forwards`;
+        }
+
+        syncInfoCardPosition();
         card.classList.add('show');
+        clearTimeout(infoCardTimer);
+        infoCardTimer = setTimeout(() => hidePieceInfoCard(), INFO_CARD_DURATION);
       }
 
       function onHandPieceTap(player, type) {
@@ -2994,6 +4190,7 @@
           return;
         }
 
+        hidePieceInfoCard();
         if (state.selectedHandType === type) {
           clearSelection(); renderHands(); renderBoard(); return;
         }
@@ -3013,72 +4210,90 @@
 
       function onBoardHexTap(key) {
         const st = state.board.get(key);
-        if (st && st.length > 1) showStackInspector(key);
-        else document.getElementById('stack-card').classList.remove('show');
+        if (!st || st.length === 0) {
+          hidePieceInfoCard();
+          return;
+        }
 
-        if (!isMyControlTurn()) return;
-
-        if (state.selectedCarryTargetKey) {
-          if (key === state.selectedCarryTargetKey) {
-            state.selectedCarryTargetKey = null;
-            state.carryDropTargets = [];
-            updateActionBanner(); renderBoard(); return;
+        // 1. 若輪到我方操作，優先處理進行中的搬運或爬頂目標點擊
+        if (isMyControlTurn()) {
+          if (state.selectedCarryTargetKey) {
+            if (key === state.selectedCarryTargetKey) {
+              state.selectedCarryTargetKey = null;
+              state.carryDropTargets = [];
+              updateActionBanner(); renderBoard(); return;
+            }
+            if (state.carryMap.has(key)) {
+              state.selectedCarryTargetKey = key;
+              state.carryDropTargets = state.carryMap.get(key);
+              hidePieceInfoCard();
+              updateActionBanner(); renderBoard(); return;
+            }
           }
-          if (state.carryMap.has(key)) {
+
+          if (state.selectedBoardKey && state.carryMap.has(key)) {
             state.selectedCarryTargetKey = key;
             state.carryDropTargets = state.carryMap.get(key);
+            hidePieceInfoCard();
             updateActionBanner(); renderBoard(); return;
+          }
+
+          if (state.selectedBoardKey && !state.selectedCarryTargetKey && state.normalTargets.includes(key)) {
+            const mover = topPiece(state.board, state.selectedBoardKey);
+            commitPlayerAction({
+              kind: 'move', player: state.turn, pieceType: mover.type,
+              fromKey: state.selectedBoardKey, toKey: key
+            });
+            return;
           }
         }
 
-        if (state.selectedBoardKey && state.carryMap.has(key)) {
-          state.selectedCarryTargetKey = key;
-          state.carryDropTargets = state.carryMap.get(key);
-          updateActionBanner(); renderBoard(); return;
-        }
+        const tp = st[st.length - 1];
 
-        if (state.selectedBoardKey && !state.selectedCarryTargetKey && state.normalTargets.includes(key)) {
-          const mover = topPiece(state.board, state.selectedBoardKey);
-          commitPlayerAction({
-            kind: 'move', player: state.turn, pieceType: mover.type,
-            fromKey: state.selectedBoardKey, toKey: key
-          });
+        // 2. 非我方操作回合或點擊對手棋子：有特殊狀態／疊壓才顯示微提示卡，正常狀態安靜不彈出
+        if (!isMyControlTurn() || tp.player !== state.turn) {
+          const info = inspectHexStatus(key);
+          if (info && (info.statuses.length > 0 || info.stack.length > 1)) {
+            showPieceInfoCard(info);
+          } else {
+            hidePieceInfoCard();
+          }
           return;
         }
 
-        const tp = topPiece(state.board, key);
-        if (!tp) return;
-        if (tp.player !== state.turn) {
-          showToast(`這是對手棋子，目前輪到${state.turn === 'W' ? '白方' : '黑方'}`);
-          return;
-        }
-        if (state.hands[state.turn].Q > 0) {
-          showToast('尚未放下己方蜂后，禁止移動或發動特殊能力');
-          return;
-        }
+        // 3. 再次點擊已選取的己方棋子 -> 取消選取
         if (state.selectedBoardKey === key && !state.selectedCarryTargetKey) {
-          clearSelection(); renderBoard(); return;
-        }
-        if (tp.id === state.stunnedPieceId) {
-          showToast('暈眩狀態（⚡）：上一回合剛移動或被搬運，本回合不可行動');
-          clearSelection(); renderBoard(); return;
+          clearSelection();
+          hidePieceInfoCard();
+          renderBoard();
+          return;
         }
 
         const ap = findArticulationPoints(state.board);
-        const normalMoves = getPieceNormalMoves(state.board, key, state.stunnedPieceId, ap);
-        const carryMap = getPillbugCarryMap(state.board, key, state.stunnedPieceId, ap);
+        const info = inspectHexStatus(key, ap);
 
-        if (normalMoves.length === 0 && carryMap.size === 0) {
-          if (!canLeaveByOneHive(state.board, key, ap)) showToast('一巢規則鎖定：移開此棋子會導致蟲群斷裂');
-          else showToast('此棋子受窄門或地形阻擋，目前無合法行動');
-          clearSelection(); renderBoard(); return;
+        // 4. 己方棋子受限無法行動（待下蜂后 / 暈眩 / 一巢鎖死且無搬運 / 窄門或孤立蚊子）
+        if (state.hands[state.turn].Q > 0 ||
+            (config.expansions.P && tp.id === state.stunnedPieceId) ||
+            (info.normalMoves.length === 0 && info.carryMap.size === 0)) {
+          showPieceInfoCard(info);
+          clearSelection();
+          renderHands();
+          renderBoard();
+          return;
         }
 
+        // 5. 己方棋子可行動：顯示移動／搬運高亮；具特殊狀態或疊壓時同步顯示微提示，否則安靜保持簡潔
         clearSelection();
         state.selectedBoardKey = key;
-        state.normalTargets = normalMoves;
-        state.carryMap = carryMap;
+        state.normalTargets = info.normalMoves;
+        state.carryMap = info.carryMap;
         updateActionBanner();
+        if (info.statuses.length > 0 || info.stack.length > 1) {
+          showPieceInfoCard(info);
+        } else {
+          hidePieceInfoCard();
+        }
         renderHands();
         renderBoard();
       }
@@ -3111,16 +4326,48 @@
       }
 
       /* =========================================================
-         11. UI 與 SVG 渲染
+         11. 畫面更新與手牌 / SVG 棋盤渲染
          ========================================================= */
       function applyFlipClass() {
-        const flipped = config.mode === 'offline' && config.tabletopFlip;
+        const isOffline = config.mode === 'offline';
+        const flipped = isOffline && config.tabletopFlip;
         document.getElementById('top-tray').classList.toggle('tabletop-flipped', flipped);
-        document.getElementById('fab-flip').classList.toggle('active', flipped);
-        document.getElementById('fab-flip').classList.toggle('hidden', config.mode === 'online');
-        document.getElementById('fab-surrender').classList.toggle('hidden',
-          config.mode !== 'online' || online.role === 'spectator');
+
+        const flipBtn = document.getElementById('fab-flip');
+        flipBtn.classList.toggle('hidden', !isOffline);
+        flipBtn.classList.toggle('active', flipped);
+
+        const surrBtn = document.getElementById('fab-surrender');
+        surrBtn.classList.toggle('hidden', isOffline || online.role === 'spectator');
+
         updateActionBanner();
+      }
+
+      function renderPresencePill(el, side) {
+        if (!el) return;
+        if (config.mode !== 'online') {
+          if (el.className !== 'presence-pill') el.className = 'presence-pill';
+          return;
+        }
+        const hasPlayer = Boolean(online.players[side]);
+        let stateCls = 'waiting';
+        let labelTxt = '等待加入';
+        if (hasPlayer) {
+          const isOnlineNow = (side === online.role)
+            ? (fbConnected && online.presence[side])
+            : online.presence[side];
+          stateCls = isOnlineNow ? 'online' : 'offline';
+          labelTxt = isOnlineNow ? '在線' : '離線';
+        }
+        const nextCls = `presence-pill show ${stateCls}`;
+        if (el.className !== nextCls) el.className = nextCls;
+        const lblEl = el.querySelector('.presence-label');
+        if (lblEl && lblEl.textContent !== labelTxt) lblEl.textContent = labelTxt;
+      }
+
+      function updatePresenceIndicators() {
+        renderPresencePill(document.getElementById('top-presence'), getTopSide());
+        renderPresencePill(document.getElementById('bottom-presence'), getBottomSide());
       }
 
       function updateAllUI() {
@@ -3144,11 +4391,8 @@
         document.getElementById('top-player-name').textContent = sideLabel(topSide);
         document.getElementById('bottom-player-name').textContent = sideLabel(botSide);
 
-        // 線上在線狀態圓點
-        const topPres = document.getElementById('top-presence');
-        const botPres = document.getElementById('bottom-presence');
-        topPres.className = 'presence-dot' + (isOnline ? (' show ' + (online.presence[topSide] ? 'online' : 'offline')) : '');
-        botPres.className = 'presence-dot' + (isOnline ? (' show ' + (online.presence[botSide] ? 'online' : 'offline')) : '');
+        // 線上雙方在線／離線狀態指示膠囊
+        updatePresenceIndicators();
 
         // 當前回合發光
         document.getElementById('top-tray').classList.toggle('active-turn', !state.gameOver && state.turn === topSide);
@@ -3203,253 +4447,253 @@
 
         for (const slot of slots) {
           const player = slot.player;
-          slot.el.innerHTML = '';
+          const sig = player + ':' + activeTypes.join(',');
+
+          // 僅於手牌陣營或擴充種類變更時建立 DOM 節點，其餘操作零重建直接複用
+          if (slot.el.dataset.sig !== sig) {
+            slot.el.dataset.sig = sig;
+            slot.el.innerHTML = '';
+            const stroke = player === 'W' ? '#1e293b' : '#f5b942';
+            const fill = player === 'W' ? '#e5dccb' : '#2d394d';
+            for (const type of activeTypes) {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'hand-btn';
+              btn.dataset.pieceType = type;
+              btn.innerHTML = `
+                <span class="hand-count">×0</span>
+                <div class="hand-icon-wrap ${player === 'W' ? 'white' : 'black'}">
+                  <svg viewBox="-21 -21 42 42" width="26" height="26">${getInsectSVG(type, stroke, fill)}</svg>
+                </div>
+                <span class="hand-label">${PIECE_INFO[type].name}</span>
+              `;
+              btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                onHandPieceTap(player, type);
+              });
+              slot.el.appendChild(btn);
+            }
+          }
 
           const canInteract = isMyControlTurn() && state.turn === player;
           const mustQueen = canInteract && state.hands[player].Q > 0 && state.turnsTaken[player] >= 3;
           const forbidQueen = canInteract && config.tournamentRule && state.turnsTaken[player] === 0;
 
-          for (const type of activeTypes) {
+          const buttons = slot.el.children;
+          for (let i = 0; i < buttons.length; i++) {
+            const btn = buttons[i];
+            const type = btn.dataset.pieceType;
             const count = state.hands[player][type] || 0;
             const isSelected = canInteract && state.selectedHandType === type;
             const disabledByRule = (mustQueen && type !== 'Q') || (forbidQueen && type === 'Q');
 
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'hand-btn';
-            if (count === 0) btn.classList.add('depleted');
-            else if (!canInteract) btn.classList.add('locked-turn');
-            else if (disabledByRule) btn.classList.add('disabled-rule');
-            if (isSelected) btn.classList.add('selected');
-            if (mustQueen && type === 'Q' && !isSelected) btn.classList.add('queen-forced');
+            let cls = 'hand-btn';
+            if (count === 0) cls += ' depleted';
+            else if (!canInteract) cls += ' locked-turn';
+            else if (disabledByRule) cls += ' disabled-rule';
+            if (isSelected) cls += ' selected';
+            if (mustQueen && type === 'Q' && !isSelected) cls += ' queen-forced';
 
-            const stroke = player === 'W' ? '#1e293b' : '#f5b942';
-            const fill = player === 'W' ? '#e5dccb' : '#2d394d';
-            btn.innerHTML = `
-              <span class="hand-count">×${count}</span>
-              <div class="hand-icon-wrap ${player === 'W' ? 'white' : 'black'}">
-                <svg viewBox="-21 -21 42 42" width="26" height="26">${getInsectSVG(type, stroke, fill)}</svg>
-              </div>
-              <span class="hand-label">${PIECE_INFO[type].name}</span>
-            `;
-            btn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              onHandPieceTap(player, type);
-            });
-            slot.el.appendChild(btn);
+            if (btn.className !== cls) btn.className = cls;
+            const countEl = btn.firstElementChild;
+            const countTxt = '×' + count;
+            if (countEl && countEl.textContent !== countTxt) countEl.textContent = countTxt;
           }
         }
       }
 
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      function svgEl(tag, attrs = {}) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        return el;
+      }
+
       function renderBoard() {
-        const layerLast = document.getElementById('layer-lastmove');
+        const layerLast = document.getElementById('layer-last');
         const layerPieces = document.getElementById('layer-pieces');
         const layerTargets = document.getElementById('layer-targets');
-        const layerOverlays = document.getElementById('layer-overlays');
         layerLast.innerHTML = '';
         layerPieces.innerHTML = '';
         layerTargets.innerHTML = '';
-        layerOverlays.innerHTML = '';
 
-        const svgNS = 'http://www.w3.org/2000/svg';
-
+        // 1. 上一步標記層
         if (state.lastMove && state.lastMove.kind !== 'pass') {
           const isCarry = state.lastMove.kind === 'carry';
           const accent = isCarry ? '#c084fc' : '#f5b942';
-          const fillSoft = isCarry ? 'rgba(192, 132, 252, 0.16)' : 'rgba(245, 185, 66, 0.16)';
-
           if (state.lastMove.fromKey) {
-            const pFrom = parseKey(state.lastMove.fromKey);
-            const ptFrom = hexToPixel(pFrom.q, pFrom.r);
-            const poly = document.createElementNS(svgNS, 'polygon');
-            poly.setAttribute('points', hexPoints(ptFrom.x, ptFrom.y, HEX_SIZE + 3));
-            poly.setAttribute('fill', 'none');
-            poly.setAttribute('stroke', accent);
-            poly.setAttribute('stroke-width', '2.2');
-            poly.setAttribute('stroke-dasharray', '6 4');
-            layerLast.appendChild(poly);
+            const [fq, fr] = parseKey(state.lastMove.fromKey);
+            const { x, y } = axialToPixel(fq, fr);
+            layerLast.appendChild(svgEl('polygon', {
+              points: hexPoints(x, y, HEX_SIZE + 3),
+              fill: 'none', stroke: accent, 'stroke-width': 2.2, 'stroke-dasharray': '6,4', opacity: 0.78
+            }));
           }
           if (state.lastMove.toKey) {
-            const pTo = parseKey(state.lastMove.toKey);
-            const ptTo = hexToPixel(pTo.q, pTo.r);
-            const poly = document.createElementNS(svgNS, 'polygon');
-            poly.setAttribute('points', hexPoints(ptTo.x, ptTo.y, HEX_SIZE + 3.5));
-            poly.setAttribute('fill', fillSoft);
-            poly.setAttribute('stroke', accent);
-            poly.setAttribute('stroke-width', '3');
-            layerLast.appendChild(poly);
+            const [tq, tr] = parseKey(state.lastMove.toKey);
+            const { x, y } = axialToPixel(tq, tr);
+            layerLast.appendChild(svgEl('polygon', {
+              points: hexPoints(x, y, HEX_SIZE + 3.5),
+              fill: accent, 'fill-opacity': 0.14, stroke: accent, 'stroke-width': 3
+            }));
           }
         }
 
         const showingCarryDrop = Boolean(state.selectedCarryTargetKey);
 
+        // 2. 棋子層
         for (const [key, st] of state.board.entries()) {
-          const pos = parseKey(key);
-          const pt = hexToPixel(pos.q, pos.r);
-          const tp = st[st.length - 1];
+          if (st.length === 0) continue;
+          const isAnimHidden = state.animatingKey === key;
+          const drawLen = (isAnimHidden && st.length > 1) ? st.length - 1 : st.length;
+          const [q, r] = parseKey(key);
+          const { x, y } = axialToPixel(q, r);
+          const tp = st[drawLen - 1];
+          const isW = tp.player === 'W';
+
           const isSelected = state.selectedBoardKey === key;
-          const isClimbTarget = !showingCarryDrop && state.selectedBoardKey && state.normalTargets.includes(key);
-          const isCarryCandidate = state.selectedBoardKey && state.carryMap.has(key);
+          const isClimbTarget = !showingCarryDrop && Boolean(state.selectedBoardKey) && state.normalTargets.includes(key);
+          const isCarryCandidate = Boolean(state.selectedBoardKey) && state.carryMap.has(key);
           const isCarryChosen = state.selectedCarryTargetKey === key;
           const isStunned = config.expansions.P && tp.id === state.stunnedPieceId;
 
-          const g = document.createElementNS(svgNS, 'g');
-          g.setAttribute('class', 'hex-tile');
-          g.setAttribute('transform', `translate(${pt.x}, ${pt.y})`);
+          const g = svgEl('g', { class: 'hex-tile', 'data-key': key });
+          if (isAnimHidden && st.length === 1) g.style.opacity = '0';
 
-          if (st.length > 1) {
-            const under = document.createElementNS(svgNS, 'polygon');
-            under.setAttribute('points', hexPoints(0, 5.5, HEX_SIZE - 2));
-            under.setAttribute('fill', st[st.length - 2].player === 'W' ? '#cfc4ae' : '#0b101b');
-            under.setAttribute('stroke', '#475569');
-            under.setAttribute('stroke-width', '1.6');
-            g.appendChild(under);
+          // 輕量純色陰影（零高耗能 SVG filter）
+          g.appendChild(svgEl('polygon', {
+            points: hexPoints(x, y + (drawLen > 1 ? 8 : 4), HEX_SIZE - 2),
+            fill: 'rgba(0,0,0,0.38)'
+          }));
+
+          // 疊壓底層露邊
+          if (drawLen > 1) {
+            const under = st[drawLen - 2];
+            g.appendChild(svgEl('polygon', {
+              points: hexPoints(x, y + 4.5, HEX_SIZE - 2),
+              fill: under.player === 'W' ? '#cfc4ae' : '#111827',
+              stroke: '#475569', 'stroke-width': 1.8
+            }));
           }
 
-          const poly = document.createElementNS(svgNS, 'polygon');
-          poly.setAttribute('points', hexPoints(0, 0, HEX_SIZE - 2));
-          poly.setAttribute('filter', 'url(#piece-shadow)');
-          if (tp.player === 'W') {
-            poly.setAttribute('fill', '#faf5e8');
-            poly.setAttribute('stroke', isSelected ? '#f5b942' : '#b8a990');
-          } else {
-            poly.setAttribute('fill', '#1a2232');
-            poly.setAttribute('stroke', isSelected ? '#f5b942' : '#64748b');
-          }
-          poly.setAttribute('stroke-width', isSelected ? '4.2' : '2.4');
-          g.appendChild(poly);
+          // 頂層六角棋體
+          g.appendChild(svgEl('polygon', {
+            points: hexPoints(x, y, HEX_SIZE - 2),
+            fill: isW ? '#faf5e8' : '#1a2232',
+            stroke: isSelected ? '#f5b942' : (isW ? '#b8a990' : '#64748b'),
+            'stroke-width': isSelected ? 4.2 : 2.4
+          }));
 
-          const iconG = document.createElementNS(svgNS, 'g');
-          iconG.setAttribute('transform', 'translate(0, -5) scale(0.95)');
-          iconG.innerHTML = getInsectSVG(
-            tp.type,
-            tp.player === 'W' ? '#1e293b' : '#f5b942',
-            tp.player === 'W' ? '#e5dccb' : '#2d394d'
-          );
+          // 昆蟲向量圖示
+          const iconG = svgEl('g', { transform: `translate(${x}, ${y - 5}) scale(0.95)` });
+          iconG.innerHTML = getInsectSVG(tp.type, isW ? '#1e293b' : '#f5b942', isW ? '#e5dccb' : '#2d394d');
           g.appendChild(iconG);
 
-          const txt = document.createElementNS(svgNS, 'text');
-          txt.setAttribute('x', '0');
-          txt.setAttribute('y', '24');
-          txt.setAttribute('text-anchor', 'middle');
-          txt.setAttribute('font-size', '11');
-          txt.setAttribute('font-weight', '800');
-          txt.setAttribute('fill', tp.player === 'W' ? '#1e293b' : '#f1f5f9');
-          txt.textContent = PIECE_INFO[tp.type].name;
-          g.appendChild(txt);
+          // 繁體中文名稱
+          const label = svgEl('text', {
+            x, y: y + 24, 'text-anchor': 'middle', 'font-size': '11', 'font-weight': '800',
+            fill: isW ? '#1e293b' : '#f1f5f9', 'pointer-events': 'none'
+          });
+          label.textContent = PIECE_INFO[tp.type].name;
+          g.appendChild(label);
 
-          if (st.length > 1) {
-            const bG = document.createElementNS(svgNS, 'g');
-            bG.setAttribute('transform', 'translate(22, -22)');
-            const c = document.createElementNS(svgNS, 'circle');
-            c.setAttribute('r', '11');
-            c.setAttribute('fill', '#f5b942');
-            c.setAttribute('stroke', '#0f172a');
-            c.setAttribute('stroke-width', '2');
-            const t = document.createElementNS(svgNS, 'text');
-            t.setAttribute('y', '4');
-            t.setAttribute('text-anchor', 'middle');
-            t.setAttribute('font-size', '10');
-            t.setAttribute('font-weight', '900');
-            t.setAttribute('fill', '#111827');
-            t.textContent = `×${st.length}`;
-            bG.appendChild(c); bG.appendChild(t); g.appendChild(bG);
+          // 疊壓層數徽章
+          if (drawLen > 1) {
+            g.appendChild(svgEl('circle', {
+              cx: x + 22, cy: y - 22, r: 11, fill: '#f5b942', stroke: '#0f172a', 'stroke-width': 2
+            }));
+            const bTxt = svgEl('text', {
+              x: x + 22, y: y - 18.2, 'text-anchor': 'middle', 'font-size': '10', 'font-weight': '900',
+              fill: '#111827', 'pointer-events': 'none'
+            });
+            bTxt.textContent = `×${drawLen}`;
+            g.appendChild(bTxt);
           }
 
+          // 鼠婦暈眩徽章 ⚡
           if (isStunned) {
-            const sG = document.createElementNS(svgNS, 'g');
-            sG.setAttribute('transform', 'translate(-22, -22)');
-            const c = document.createElementNS(svgNS, 'circle');
-            c.setAttribute('r', '10.5');
-            c.setAttribute('fill', '#7e22ce');
-            c.setAttribute('stroke', '#f3e8ff');
-            c.setAttribute('stroke-width', '1.8');
-            const t = document.createElementNS(svgNS, 'text');
-            t.setAttribute('y', '4');
-            t.setAttribute('text-anchor', 'middle');
-            t.setAttribute('font-size', '11');
-            t.setAttribute('fill', '#fef08a');
-            t.textContent = '⚡';
-            sG.appendChild(c); sG.appendChild(t); g.appendChild(sG);
+            g.appendChild(svgEl('circle', {
+              cx: x - 22, cy: y - 22, r: 10.5, fill: '#7e22ce', stroke: '#f3e8ff', 'stroke-width': 1.8
+            }));
+            const sTxt = svgEl('text', {
+              x: x - 22, y: y - 18, 'text-anchor': 'middle', 'font-size': '11',
+              fill: '#fef08a', 'pointer-events': 'none'
+            });
+            sTxt.textContent = '⚡';
+            g.appendChild(sTxt);
           }
 
+          // 甲蟲／蚊子可爬頂覆蓋高亮
           if (isClimbTarget) {
-            const ring = document.createElementNS(svgNS, 'polygon');
-            ring.setAttribute('class', 'target-hex');
-            ring.setAttribute('points', hexPoints(0, 0, HEX_SIZE - 2));
-            ring.setAttribute('fill', '#10b981');
-            ring.setAttribute('stroke', '#34d399');
-            ring.setAttribute('stroke-width', '3.5');
-            g.appendChild(ring);
+            g.appendChild(svgEl('polygon', {
+              points: hexPoints(x, y, HEX_SIZE - 2),
+              fill: '#10b981', stroke: '#34d399', 'stroke-width': 3.5, class: 'target-hex'
+            }));
           }
 
+          // 鼠婦／蚊子可搬運候選紫光
           if (isCarryCandidate) {
-            const pRing = document.createElementNS(svgNS, 'polygon');
-            pRing.setAttribute('class', 'carry-source-ring');
-            pRing.setAttribute('points', hexPoints(0, 0, HEX_SIZE - 1));
-            pRing.setAttribute('fill', isCarryChosen ? 'rgba(168, 85, 247, 0.34)' : 'rgba(168, 85, 247, 0.14)');
-            pRing.setAttribute('stroke', isCarryChosen ? '#f0abfc' : '#c084fc');
-            pRing.setAttribute('stroke-width', isCarryChosen ? '4.8' : '3.8');
-            g.appendChild(pRing);
+            g.appendChild(svgEl('polygon', {
+              points: hexPoints(x, y, HEX_SIZE - 1),
+              fill: isCarryChosen ? 'rgba(168, 85, 247, 0.34)' : 'rgba(168, 85, 247, 0.14)',
+              stroke: isCarryChosen ? '#f0abfc' : '#c084fc',
+              'stroke-width': isCarryChosen ? 4.6 : 3.6,
+              class: 'carry-source-ring'
+            }));
 
-            const tagG = document.createElementNS(svgNS, 'g');
-            tagG.setAttribute('transform', `translate(${pt.x}, ${pt.y - 34})`);
-            const rect = document.createElementNS(svgNS, 'rect');
-            rect.setAttribute('x', '-15'); rect.setAttribute('y', '-9');
-            rect.setAttribute('width', '30'); rect.setAttribute('height', '17'); rect.setAttribute('rx', '7');
-            rect.setAttribute('fill', isCarryChosen ? '#e879f9' : '#9333ea');
-            rect.setAttribute('stroke', '#faf5ff'); rect.setAttribute('stroke-width', '1.2');
-            const lbl = document.createElementNS(svgNS, 'text');
-            lbl.setAttribute('y', '3'); lbl.setAttribute('text-anchor', 'middle');
-            lbl.setAttribute('font-size', '10'); lbl.setAttribute('font-weight', '900');
-            lbl.setAttribute('fill', isCarryChosen ? '#1e1b4b' : '#ffffff');
-            lbl.textContent = isCarryChosen ? '已選' : '可搬';
-            tagG.appendChild(rect); tagG.appendChild(lbl);
-            layerOverlays.appendChild(tagG);
+            const pill = svgEl('rect', {
+              x: x - 15, y: y - 43, width: 30, height: 17, rx: 5,
+              fill: isCarryChosen ? '#e879f9' : '#9333ea', stroke: '#faf5ff', 'stroke-width': 1.2
+            });
+            const pTxt = svgEl('text', {
+              x, y: y - 31.5, 'text-anchor': 'middle', 'font-size': '10', 'font-weight': '900',
+              fill: isCarryChosen ? '#1e1b4b' : '#ffffff', 'pointer-events': 'none'
+            });
+            pTxt.textContent = isCarryChosen ? '已選' : '可搬';
+            g.appendChild(pill);
+            g.appendChild(pTxt);
           }
 
           g.addEventListener('click', (e) => {
-            e.stopPropagation();
             if (gestureDragged) return;
+            e.stopPropagation();
             onBoardHexTap(key);
           });
           layerPieces.appendChild(g);
         }
 
+        // 3. 空格目標高亮層
         if (showingCarryDrop) {
           for (const dk of state.carryDropTargets) {
-            const pos = parseKey(dk);
-            const pt = hexToPixel(pos.q, pos.r);
-            const poly = document.createElementNS(svgNS, 'polygon');
-            poly.setAttribute('class', 'target-hex');
-            poly.setAttribute('points', hexPoints(pt.x, pt.y, HEX_SIZE - 3));
-            poly.setAttribute('fill', '#a855f7');
-            poly.setAttribute('stroke', '#e9d5ff');
-            poly.setAttribute('stroke-width', '3');
-            poly.setAttribute('filter', 'url(#glow-target)');
+            const [q, r] = parseKey(dk);
+            const { x, y } = axialToPixel(q, r);
+            const poly = svgEl('polygon', {
+              points: hexPoints(x, y, HEX_SIZE - 3),
+              fill: '#a855f7', stroke: '#e9d5ff', 'stroke-width': 3, class: 'target-hex'
+            });
             poly.addEventListener('click', (e) => {
-              e.stopPropagation();
               if (gestureDragged) return;
+              e.stopPropagation();
               onEmptyTargetTap(dk);
             });
             layerTargets.appendChild(poly);
           }
-        } else {
+        } else if (state.normalTargets.length > 0) {
           const isPlace = Boolean(state.selectedHandType);
           for (const tk of state.normalTargets) {
             if (state.board.has(tk)) continue;
-            const pos = parseKey(tk);
-            const pt = hexToPixel(pos.q, pos.r);
-            const poly = document.createElementNS(svgNS, 'polygon');
-            poly.setAttribute('class', 'target-hex');
-            poly.setAttribute('points', hexPoints(pt.x, pt.y, HEX_SIZE - 3));
-            poly.setAttribute('fill', isPlace ? '#38bdf8' : '#10b981');
-            poly.setAttribute('stroke', isPlace ? '#bae6fd' : '#6ee7b7');
-            poly.setAttribute('stroke-width', '2.6');
-            poly.setAttribute('filter', 'url(#glow-target)');
+            const [q, r] = parseKey(tk);
+            const { x, y } = axialToPixel(q, r);
+            const poly = svgEl('polygon', {
+              points: hexPoints(x, y, HEX_SIZE - 3),
+              fill: isPlace ? '#38bdf8' : '#10b981',
+              stroke: isPlace ? '#bae6fd' : '#6ee7b7',
+              'stroke-width': 2.6,
+              class: 'target-hex'
+            });
             poly.addEventListener('click', (e) => {
-              e.stopPropagation();
               if (gestureDragged) return;
+              e.stopPropagation();
               onEmptyTargetTap(tk);
             });
             layerTargets.appendChild(poly);
@@ -3458,21 +4702,27 @@
       }
 
       /* =========================================================
-         12. 單指拖曳平移 + 雙指中心捏合縮放
+         12. 原生 Pointer Events 手勢（單指平移 / 雙指中心捏合縮放 / VSync 合併）
          ========================================================= */
+      const viewportEl = document.getElementById('viewport');
       const cam = { x: 0, y: 0, scale: 1 };
-      const stageEl = document.getElementById('board-stage');
-      const activePointers = new Map();
+      let camFlushRaf = null;
       let gestureDragged = false;
-      let pointerDownPos = null;
+      const activePointers = new Map();
       let prevPinchDist = 0;
       let prevPinchMid = null;
+      let panStartClient = null;
+
+      function applyCameraImmediate() {
+        viewportEl.setAttribute('transform', `translate(${cam.x.toFixed(2)}, ${cam.y.toFixed(2)}) scale(${cam.scale.toFixed(4)})`);
+      }
 
       function applyCamera() {
-        document.getElementById('viewport').setAttribute(
-          'transform',
-          `translate(${cam.x.toFixed(2)}, ${cam.y.toFixed(2)}) scale(${cam.scale.toFixed(4)})`
-        );
+        if (camFlushRaf !== null) return;
+        camFlushRaf = requestAnimationFrame(() => {
+          camFlushRaf = null;
+          applyCameraImmediate();
+        });
       }
 
       function resetCamera() {
@@ -3480,25 +4730,25 @@
         if (rect.width === 0 || rect.height === 0) return;
         if (state.board.size === 0) {
           cam.scale = rect.width < 430 ? 0.92 : 1.05;
-          cam.x = rect.width / 2;
-          cam.y = rect.height / 2;
+          cam.x = rect.width * 0.5;
+          cam.y = rect.height * 0.5;
         } else {
           let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
           for (const k of state.board.keys()) {
-            const p = parseKey(k);
-            const pt = hexToPixel(p.q, p.r);
-            if (pt.x < minX) minX = pt.x;
-            if (pt.x > maxX) maxX = pt.x;
-            if (pt.y < minY) minY = pt.y;
-            if (pt.y > maxY) maxY = pt.y;
+            const [q, r] = parseKey(k);
+            const { x, y } = axialToPixel(q, r);
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
           }
           const pad = HEX_SIZE * 2.4;
           const fitScale = Math.min(rect.width / ((maxX - minX) + pad * 2), rect.height / ((maxY - minY) + pad * 2));
-          cam.scale = Math.max(0.45, Math.min(1.12, fitScale));
-          cam.x = rect.width / 2 - ((minX + maxX) / 2) * cam.scale;
-          cam.y = rect.height / 2 - ((minY + maxY) / 2) * cam.scale;
+          cam.scale = Math.max(0.42, Math.min(1.12, fitScale));
+          cam.x = rect.width * 0.5 - ((minX + maxX) * 0.5) * cam.scale;
+          cam.y = rect.height * 0.5 - ((minY + maxY) * 0.5) * cam.scale;
         }
-        applyCamera();
+        applyCameraImmediate();
       }
 
       function zoomAroundPoint(factor, localX, localY) {
@@ -3510,42 +4760,52 @@
         applyCamera();
       }
 
+      function isStageOverlayTarget(target) {
+        return target && target.closest &&
+          Boolean(target.closest('#fab-bar, #top-left-bar, #action-banner, #stack-card, #pass-banner, #pause-overlay'));
+      }
+
       stageEl.addEventListener('pointerdown', (e) => {
+        if (isStageOverlayTarget(e.target)) return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
-        if (e.target.closest('#fab-bar, #top-left-bar, #action-banner, #stack-card, #pass-banner, #pause-overlay')) return;
+
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (activePointers.size === 1) {
           gestureDragged = false;
-          pointerDownPos = { x: e.clientX, y: e.clientY };
+          panStartClient = { x: e.clientX, y: e.clientY };
         } else if (activePointers.size === 2) {
           gestureDragged = true;
           const pts = Array.from(activePointers.values());
           prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-          prevPinchMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+          prevPinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
         }
       });
 
-      window.addEventListener('pointermove', (e) => {
+      stageEl.addEventListener('pointermove', (e) => {
         if (!activePointers.has(e.pointerId)) return;
         const prev = activePointers.get(e.pointerId);
-        const curr = { x: e.clientX, y: e.clientY };
-        activePointers.set(e.pointerId, curr);
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
         if (activePointers.size === 1) {
-          if (pointerDownPos && Math.hypot(curr.x - pointerDownPos.x, curr.y - pointerDownPos.y) > 6) gestureDragged = true;
+          if (!gestureDragged && panStartClient && Math.hypot(e.clientX - panStartClient.x, e.clientY - panStartClient.y) > 7) {
+            gestureDragged = true;
+          }
           if (gestureDragged) {
-            cam.x += (curr.x - prev.x);
-            cam.y += (curr.y - prev.y);
+            cam.x += dx;
+            cam.y += dy;
             applyCamera();
           }
         } else if (activePointers.size === 2) {
+          gestureDragged = true;
           const pts = Array.from(activePointers.values());
           const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-          const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+          const mid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
           if (prevPinchDist > 4 && prevPinchMid) {
             const rect = stageEl.getBoundingClientRect();
-            cam.x += (mid.x - prevPinchMid.x);
-            cam.y += (mid.y - prevPinchMid.y);
+            cam.x += mid.x - prevPinchMid.x;
+            cam.y += mid.y - prevPinchMid.y;
             zoomAroundPoint(dist / prevPinchDist, mid.x - rect.left, mid.y - rect.top);
           }
           prevPinchDist = dist;
@@ -3554,13 +4814,32 @@
       });
 
       function onPointerEnd(e) {
-        if (!activePointers.has(e.pointerId)) return;
         activePointers.delete(e.pointerId);
-        if (activePointers.size < 2) { prevPinchDist = 0; prevPinchMid = null; }
-        if (activePointers.size === 0) setTimeout(() => { gestureDragged = false; }, 40);
+        if (activePointers.size < 2) {
+          prevPinchDist = 0;
+          prevPinchMid = null;
+        }
+        if (activePointers.size === 0) {
+          panStartClient = null;
+          setTimeout(() => { gestureDragged = false; }, 0);
+        }
       }
-      window.addEventListener('pointerup', onPointerEnd);
-      window.addEventListener('pointercancel', onPointerEnd);
+      stageEl.addEventListener('pointerup', onPointerEnd);
+      stageEl.addEventListener('pointercancel', onPointerEnd);
+      stageEl.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'mouse') onPointerEnd(e);
+      });
+
+      stageEl.addEventListener('click', (e) => {
+        if (gestureDragged || isStageOverlayTarget(e.target)) return;
+        if (e.target.closest && e.target.closest('.hex-tile, .target-hex')) return;
+        if (state.selectedHandType || state.selectedBoardKey) {
+          clearSelection();
+          renderHands();
+          renderBoard();
+        }
+        hidePieceInfoCard();
+      });
 
       document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
       document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
@@ -3570,15 +4849,6 @@
         const rect = stageEl.getBoundingClientRect();
         zoomAroundPoint(e.deltaY < 0 ? 1.12 : 0.89, e.clientX - rect.left, e.clientY - rect.top);
       }, { passive: false });
-
-      stageEl.addEventListener('click', (e) => {
-        if (gestureDragged) return;
-        if (e.target.closest('#fab-bar, #top-left-bar, #action-banner, #stack-card, #pass-banner, #pause-overlay')) return;
-        if (state.selectedHandType || state.selectedBoardKey) {
-          clearSelection(); renderHands(); renderBoard();
-        }
-        document.getElementById('stack-card').classList.remove('show');
-      });
 
       /* =========================================================
          13. 彈窗與選單控制
@@ -3715,50 +4985,78 @@
         copyTextSafe(online.roomId, `已複製房號：${online.roomId}`);
       });
       document.getElementById('btn-copy-link').addEventListener('click', () => {
-        copyTextSafe(getInviteUrl(), '已複製邀請連結，直接傳給對手即可開戰！');
+        const url = getInviteUrl();
+        if (navigator.share) {
+          navigator.share({ title: '昆蟲棋 Hive 線上對戰', text: `來一場昆蟲棋！房號：${online.roomId}`, url })
+            .catch(() => copyTextSafe(url, '已複製邀請連結，直接傳給對手即可開戰！'));
+        } else {
+          copyTextSafe(url, '已複製邀請連結，直接傳給對手即可開戰！');
+        }
       });
+
       document.getElementById('btn-cancel-wait').addEventListener('click', () => {
-        if (online.roomRef && online.status === 'waiting') online.roomRef.remove().catch(() => {});
+        if (online.roomRef && online.status === 'waiting') {
+          try { online.roomRef.remove(); } catch (e) {}
+        }
         detachOnlineRoom();
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('room');
+          window.history.replaceState({}, '', url.toString());
+        } catch (e) {}
         closeModal('waiting-modal');
         openModal('menu-modal');
       });
+
       document.getElementById('room-pill').addEventListener('click', () => {
-        if (online.roomId) copyTextSafe(getInviteUrl(), `已複製房號 ${online.roomId} 邀請連結`);
+        if (!online.roomId) return;
+        const url = getInviteUrl();
+        if (navigator.share) {
+          navigator.share({ title: '昆蟲棋 Hive 線上對戰', text: `來一場昆蟲棋！房號：${online.roomId}`, url })
+            .catch(() => copyTextSafe(url, `已複製邀請連結（房號 ${online.roomId}）`));
+        } else {
+          copyTextSafe(url, `已複製邀請連結（房號 ${online.roomId}）`);
+        }
       });
 
-      // 右側工具列按鈕
-      document.getElementById('fab-center').addEventListener('click', resetCamera);
+      document.getElementById('fab-center').addEventListener('click', () => resetCamera());
+
+      document.getElementById('fab-undo').addEventListener('click', () => {
+        if (config.mode === 'offline') {
+          if (state.history.length === 0) return;
+          restoreSnapshot(state.history.pop());
+          closeModal('gameover-modal');
+          updateAllUI();
+          checkTurnLegalActions();
+          showToast('已悔棋一步');
+        } else if (online.roomRef && online.status === 'playing' && !state.gameOver && (online.role === 'W' || online.role === 'B') && state.totalPlies > 0) {
+          const reqId = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          online.roomRef.child('undoRequest').set({ id: reqId, from: online.role })
+            .then(() => showToast('已向對手送出悔棋請求，等待確認...'))
+            .catch(() => showToast('送出悔棋請求失敗'));
+        }
+      });
 
       document.getElementById('fab-flip').addEventListener('click', () => {
         if (config.mode !== 'offline') return;
         config.tabletopFlip = !config.tabletopFlip;
         applyFlipClass();
-        showToast(config.tabletopFlip ? '已開啟 180° 面對面翻轉' : '已切換為同向檢視');
+        showToast(config.tabletopFlip ? '已開啟 180° 面對面模式' : '已關閉面對面翻轉');
       });
 
       document.getElementById('fab-sound').addEventListener('click', () => {
         soundEnabled = !soundEnabled;
         const btn = document.getElementById('fab-sound');
-        btn.textContent = soundEnabled ? '🔊' : '🔇';
         btn.classList.toggle('active', soundEnabled);
-        showToast(soundEnabled ? '已開啟落子音效' : '已靜音');
+        btn.textContent = soundEnabled ? '🔊' : '🔇';
+        showToast(soundEnabled ? '已開啟落子音效' : '已關閉落子音效');
       });
 
-      document.getElementById('fab-undo').addEventListener('click', () => {
-        if (config.mode === 'offline') {
-          if (state.history.length === 0) return;
-          closeModal('gameover-modal');
-          restoreSnapshot(state.history.pop());
-          document.getElementById('stack-card').classList.remove('show');
-          updateAllUI();
-          checkTurnLegalActions();
-          showToast('已悔棋 1 步');
-        } else if (online.roomRef && (online.role === 'W' || online.role === 'B') && state.totalPlies > 0) {
-          online.roomRef.update({
-            undoRequest: { id: Date.now(), from: online.role }
-          }).then(() => showToast('已向對手送出悔棋請求...'));
-        }
+      document.getElementById('fab-anim').addEventListener('click', () => {
+        config.animEnabled = !config.animEnabled;
+        if (!config.animEnabled) cancelActiveAnimation();
+        document.getElementById('fab-anim').classList.toggle('active', config.animEnabled);
+        showToast(config.animEnabled ? '已開啟棋步過渡動畫' : '已關閉棋步過渡動畫');
       });
 
       document.getElementById('fab-surrender').addEventListener('click', () => {
@@ -3778,7 +5076,7 @@
       });
 
       document.getElementById('fab-menu').addEventListener('click', () => {
-        draft.expansions = { ...config.expansions };
+        draft.expansions = Object.assign({}, config.expansions);
         draft.timeLimitSec = config.timeLimitSec;
         draft.incrementSec = config.incrementSec;
         draft.tournamentRule = config.tournamentRule;
@@ -3799,7 +5097,7 @@
         clearSelection(); renderHands(); renderBoard();
       });
       document.getElementById('btn-close-stack').addEventListener('click', () => {
-        document.getElementById('stack-card').classList.remove('show');
+        hidePieceInfoCard();
       });
       document.getElementById('btn-confirm-pass').addEventListener('click', () => {
         document.getElementById('pass-banner').classList.remove('show');
@@ -3823,30 +5121,36 @@
           closeModal('gameover-modal');
           startOfflineMatch();
         } else if (online.roomRef && (online.role === 'W' || online.role === 'B')) {
-          online.roomRef.child(`rematch/${online.role}`).set(true);
-          showToast('已送出再來一局請求，等待對手確認');
+          online.roomRef.child(`rematch/${online.role}`).set(true)
+            .then(() => showToast('已同意再來一局，等待對手確認...'))
+            .catch(() => showToast('發送再來一局請求失敗'));
+        } else {
+          closeModal('gameover-modal');
         }
       });
 
-      window.addEventListener('resize', resetCamera);
+      window.addEventListener('resize', () => {
+        resizeAnimCanvas();
+        resetCamera();
+      });
 
       /* =========================================================
          14. 初始啟動與 URL ?room=XXXXXX 自動加入偵測
          ========================================================= */
       syncMenuUI();
       updateFirebaseStatusUI();
+      resizeAnimCanvas();
       state.hands = { W: createInitialHand(), B: createInitialHand() };
       updateAllUI();
       resetCamera();
 
       try {
-        const params = new URLSearchParams(window.location.search);
-        const urlRoom = params.get('room');
-        if (urlRoom && /^\d{6}$/.test(urlRoom)) {
-          document.getElementById('input-room-code').value = urlRoom;
+        const m = window.location.search.match(/[?&]room=(\d{6})(?:&|$)/);
+        if (m && m[1]) {
+          document.getElementById('input-room-code').value = m[1];
           draft.tab = 'online';
           syncMenuUI();
-          setTimeout(() => joinOnlineRoom(urlRoom), 450);
+          setTimeout(() => joinOnlineRoom(m[1]), 450);
         }
       } catch (e) {}
     })();
