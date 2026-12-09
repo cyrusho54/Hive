@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hive-offline-v4';
+const CACHE_NAME = 'hive-offline-v5';
 const ASSETS = [
   './',
   './index.html',
